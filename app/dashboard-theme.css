@@ -7,6 +7,10 @@
   --view-accent: #80d7bc;
   --view-soft: #183c33;
   --view-ink: #d8f2e6;
+  --view-action: #306a59;
+  --view-muted: #8fa2a8;
+  --aux-text: #8fa2b3;
+  --aux-title: #b4c5d6;
   background: var(--view-canvas);
 }
 .dashboard-shell[data-view="market"] {
@@ -17,6 +21,7 @@
   --view-accent: #9dbfe9;
   --view-soft: #1c354a;
   --view-ink: #e0ecfa;
+  --view-action: #355778;
 }
 .dashboard-shell[data-view="etf"] {
   --view-canvas: #101d2a;
@@ -26,6 +31,7 @@
   --view-accent: #b8b4e8;
   --view-soft: #323653;
   --view-ink: #e7e8fa;
+  --view-action: #504a75;
 }
 .dashboard-shell[data-view="finance"] {
   --view-canvas: #201c17;
@@ -35,6 +41,7 @@
   --view-accent: #d4bb87;
   --view-soft: #493e2b;
   --view-ink: #f1e7d2;
+  --view-action: #685436;
 }
 .dashboard-shell[data-view="resources"] {
   --view-canvas: #181b28;
@@ -44,6 +51,7 @@
   --view-accent: #b5c1e3;
   --view-soft: #32394e;
   --view-ink: #e7ebfb;
+  --view-action: #46516e;
 }
 
 /* Canvas → panel → numeric tile. Audit notes retain their subdued blue gray. */
@@ -60,8 +68,8 @@
   padding-block: 8px;
 }
 .dashboard-shell .workspace-tabs button[aria-selected="true"] {
-  color: var(--view-ink);
-  background: var(--view-soft);
+  color: #f2faf7;
+  background: var(--view-action);
   border-bottom-color: var(--view-accent);
 }
 .dashboard-shell .workspace-tabs button:focus-visible {
@@ -88,6 +96,10 @@
 }
 .dashboard-layout .panel-header { margin-bottom: 8px; gap: 8px; }
 .dashboard-layout .panel-header h3 { color: var(--view-ink); }
+.dashboard-layout .panel-header h3,
+.dashboard-layout .trend-heading h3,
+.dashboard-layout .section-kicker h2 { font-weight: 700; }
+.dashboard-layout .workspace-view > .panel { border-top-width: 2px; }
 .dashboard-layout .guide .panel-header > span { margin: 0; font-size: 14px; }
 .dashboard-layout .daily-quote {
   background: var(--view-panel);
@@ -213,4 +225,118 @@
   .dashboard-layout .guide-groups { gap: 9px; }
   .dashboard-layout :is(.compact-note,.margin-audit,.margin-research) > summary { min-height: 36px; }
   .dashboard-layout .trend-explorer .panel { padding: 0; }
+}
+
+/* Product principle: changing values stay above the plot, clear of the pointer. */
+.dashboard-layout .chart-range {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--view-accent) transparent;
+  padding: 2px 1px 6px;
+}
+.dashboard-layout .chart-range button {
+  flex: none;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--view-border);
+  border-radius: 6px;
+  background: var(--view-canvas);
+  color: #c3d5cf;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.dashboard-layout .chart-range button[aria-pressed="true"] {
+  background: var(--view-accent);
+  color: var(--view-canvas);
+  border-color: var(--view-accent);
+  font-weight: 650;
+}
+.dashboard-layout .chart-range button:focus-visible { outline: 2px solid var(--view-accent); outline-offset: -3px; }
+.dashboard-layout .chart-range-coverage {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  color: #afc2ce;
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 3px 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-layout .range-limited { color: #dbc597; }
+.dashboard-layout .chart-focus-readout {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  min-height: 44px;
+  margin: 8px 0;
+  padding: 9px 12px;
+  border: 1px solid var(--view-border);
+  border-left: 3px solid var(--view-accent);
+  border-radius: 7px;
+  background: var(--view-inner);
+  color: #c0d2cb;
+  font-size: 14px;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-layout .chart-focus-readout > strong { color: var(--view-accent); font-size: 14px; }
+.dashboard-layout .chart-focus-readout b { color: #f0f8f3; font-size: 16px; font-weight: 650; white-space: nowrap; }
+.dashboard-layout .chart-focus-readout .readout-date-note { width: 100%; font-size: 13px; color: #dbc597; }
+.dashboard-layout .basket-toolbar > .chart-range { flex: 1; }
+.dashboard-layout .basket-chart { min-height: 0; padding-bottom: 0; }
+.dashboard-layout .basket-range-meta { margin-block: 4px 8px; }
+.dashboard-layout .matrix-scroll table { min-width: 980px; }
+.dashboard-layout :is(.overview-note,.flow-subtitle,.margin-subtitle,.quote-note,.scope-note,.reference-credit,.guide-disclaimer,.depth-name small) {
+  color: var(--view-muted);
+}
+.dashboard-layout .fine:not([role="status"]):not(.margin-date-note),
+.dashboard-layout .quote-body > a,
+.dashboard-layout .overview-baseline-label { color: var(--view-muted); }
+.dashboard-layout .overview-metrics .metric-title,
+.dashboard-layout .margin-stat-title { color: #dcece6; font-weight: 650; }
+.dashboard-layout :is(.segmented,.chart-tabs,.basket-mode-tabs,.trend-view-tabs) button[aria-pressed="true"] {
+  background: var(--view-action);
+  color: #f2faf7;
+  border-color: var(--view-accent);
+  font-weight: 650;
+}
+.dashboard-layout .etf-section-tabs button[aria-selected="true"] {
+  background: var(--view-action);
+  color: #f2faf7;
+  border-color: var(--view-accent);
+}
+.dashboard-layout .daily-quote .quote-export,
+.dashboard-shell .top-right > button {
+  background: var(--view-action);
+  color: #f2faf7;
+  border-color: var(--view-accent);
+}
+.dashboard-layout .data-export:not(.icon-only) {
+  background: var(--view-soft);
+  border-color: var(--view-border);
+  color: var(--view-ink);
+  font-weight: 600;
+}
+.dashboard-layout :is(.data-export,.quote-export,.download):hover:not(:disabled) {
+  border-color: var(--view-accent);
+  color: #f2faf7;
+  background: var(--view-action);
+}
+.dashboard-layout :is(.data-export,.quote-export,.download):focus-visible,
+.dashboard-shell .top-right > button:focus-visible { outline: 2px solid var(--view-accent); outline-offset: 2px; }
+.dashboard-layout .margin-chart-area { margin-top: 12px; padding-top: 12px; }
+@media (max-width: 650px) {
+  .dashboard-layout .overview-chart-controls > .chart-range { width: 100%; }
+  .dashboard-layout .chart-range button { min-height: 38px; }
+  .dashboard-layout .chart-focus-readout { gap: 5px 12px; padding: 8px 10px; }
+  .dashboard-layout .chart-focus-readout > strong { width: 100%; }
+  .dashboard-layout .chart-range-coverage { font-size: 13px; }
 }
