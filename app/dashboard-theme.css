@@ -187,7 +187,7 @@
   .dashboard-shell .dashboard-layout { padding: 10px 10px 65px; }
   .dashboard-layout :is(.panel,.margin-trend-panel) { padding: 12px; }
   .dashboard-layout #market-depth > .panel-header { flex-direction: column; gap: 4px; }
-  .dashboard-layout #market-depth > .panel-header > span { font-size: 13px; }
+  .dashboard-layout #market-depth > .panel-header > span { font-size: 13px; margin: 0; }
   .dashboard-layout .daily-quote { padding: 8px 10px; margin-bottom: 10px; }
   .dashboard-layout .daily-quote .quote-label { min-height: 24px; }
   .dashboard-layout .daily-quote .quote-body p { margin-top: 3px; }
