@@ -20,6 +20,9 @@ import OverviewChart from './OverviewChart';
 import {BasketPeriods} from './BasketComparisons';
 import {MarginStageSummary} from './MarginPanel';
 import MarketStructure from './MarketStructure';
+import MarketComparison from './MarketComparison';
+import SectionInfo from './SectionInfo';
+import TimeSeriesPlot from './TimeSeriesPlot';
 import ChartRange,{RangeCoverage} from './ChartRange';
 import {selectChartRange} from '@/lib/chartRange';
 import {asOfIndex} from '@/lib/observation';
@@ -241,26 +244,11 @@ function Chart({data}:{data:Day[]}) {
   const {date,selectDate}=useObservation();
   const [period,setPeriod]=useState("1y"),[hover,setHover]=useState<number|null>(null);
   const selection=selectChartRange(data.filter(d=>d.roll20!==undefined),period),pts=selection.points;
-  const picked=asOfIndex(pts,date);
-  const setPicked=(i:number)=>selectDate(pts[i]?.date??null);
-  const w=900,h=230,p=30,values=pts.map(d=>d.roll20!/10000);
-  const min=values.length?Math.floor((Math.min(...values)-2)/2)*2:0;
-  const max=values.length?Math.ceil((Math.max(...values)+2)/2)*2:1;
-  const x=(i:number)=>p+i*(w-p*2)/Math.max(1,pts.length-1);
-  const y=(v:number)=>h-p-(v-min)*(h-p*2)/(max-min||1);
-  const path=pts.map((d,i)=>`${i?"L":"M"}${x(i)},${y(d.roll20!/10000)}`).join(" ");
-  const activeIndex=hover??picked,selected=pts[activeIndex];
-  const pointer=(event:{clientX:number;currentTarget:SVGSVGElement})=>{const rect=event.currentTarget.getBoundingClientRect();return Math.max(0,Math.min(pts.length-1,Math.round(((event.clientX-rect.left)/rect.width*w-p)*(pts.length-1)/(w-2*p))));};
+  const picked=asOfIndex(pts,date),active=hover??picked,selected=pts[active];
   return <div className="rolling-chart-view"><ChartRange label="滚动累计时间尺度" value={period} onChange={key=>{setPeriod(key);setHover(null);}}/><RangeCoverage selection={selection}/>
-    <div className="chart-focus-readout" role="status">{selected?<><strong>{selected.date}</strong><span>20 日累计 <b>{(selected.roll20!/10000).toFixed(4)} 万亿元</b></span><span>20 日均额 <b>{yi(selected.avg20!)} 亿元</b></span><span>资金温度 <b>{(selected.heat!*100).toFixed(1)}%</b></span><span>当日合计 <b>{(selected.total/10000).toFixed(4)} 万亿元</b></span><span>沪市 / 深市 <b>{(selected.sh/10000).toFixed(4)} / {(selected.sz/10000).toFixed(4)} 万亿元</b></span>{hover===null&&date&&date!==selected.date&&<span className="readout-date-note">所选 {date} 无完整滚动值，显示此前最近记录</span>}</>:<span>所选日没有窗口内的完整20日滚动记录；拖动滑轨查看已核验历史。</span>}</div>
-    {pts.length<2?<div className="chart-empty">该区间不足两个已核验滚动值，暂不能绘制趋势。</div>:<div className="line-frame"><svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" role="img" aria-label="近20交易日累计成交额走势"
-      onPointerMove={event=>setHover(pointer(event))} onPointerLeave={()=>setHover(null)} onClick={event=>setPicked(pointer(event))}>
-      {[55,60,110,115].filter(v=>v>min&&v<max).map(v=><g key={v}><line x1={p} x2={w-p} y1={y(v)} y2={y(v)} stroke="#477078" strokeDasharray="5 7"/><text x={w-p-4} y={y(v)-7} textAnchor="end" fill="#8aa5a7" fontSize="16">{v} 万亿</text></g>)}
-      <path d={path} fill="none" stroke="#42c6b1" strokeWidth="3.5" vectorEffect="non-scaling-stroke"/>
-      {selected&&<line x1={x(activeIndex)} x2={x(activeIndex)} y1={p} y2={h-p} stroke="#91ddd0" strokeDasharray="4 5" vectorEffect="non-scaling-stroke"/>}
-      {pts.map((d,i)=>(pts.length<=90||i===activeIndex)&&<circle key={d.date} cx={x(i)} cy={y(d.roll20!/10000)} r={i===activeIndex?"7":"4"} fill="#42c6b1" tabIndex={0} aria-label={`${d.date}，20日累计 ${(d.roll20!/10000).toFixed(4)} 万亿元`} onFocus={()=>setHover(i)} onBlur={()=>setHover(null)}/>)}
-    </svg><div className="chart-axis"><span>{pts[0].date}</span><span>{pts.at(-1)!.date}</span></div>
-    <label className="chart-scrubber"><span>拖动选择交易日</span><input type="range" min={0} max={pts.length-1} step={1} value={Math.max(0,Math.min(picked,pts.length-1))} style={{"--scrub-progress":`${Math.max(0,picked)/Math.max(1,pts.length-1)*100}%`} as CSSProperties} onChange={event=>{setHover(null);setPicked(Number(event.currentTarget.value));}} aria-label="选择滚动累计交易日"/><strong>{selected?.date??"所选日无滚动记录"}</strong></label></div>}
+    <div className="chart-focus-readout" role="status">{selected?<><strong>{selected.date}</strong><span>20 日累计 <b>{(selected.roll20!/10000).toFixed(4)} 万亿元</b></span><span>20 日均额 <b>{yi(selected.avg20!)} 亿元</b></span><span>资金温度 <b>{(selected.heat!*100).toFixed(1)}%</b></span><span>当日合计 <b>{(selected.total/10000).toFixed(4)} 万亿元</b></span><span>沪市 / 深市 <b>{(selected.sh/10000).toFixed(4)} / {(selected.sz/10000).toFixed(4)} 万亿元</b></span>{hover===null&&date&&date!==selected.date&&<span className="readout-date-note">所选 {date} 无完整滚动值，显示此前最近记录</span>}</>:<span>所选日无完整20日滚动记录</span>}</div>
+    <TimeSeriesPlot dates={pts.map(p=>p.date)} lines={[{key:'rolling',label:'20日累计',color:'#75e4cd',values:pts.map(p=>p.roll20!/10000)}]} leftLabel="20日累计 · 万亿元" label="近20交易日累计成交额走势" includeZero={false} active={active} onHover={setHover} onSelect={i=>selectDate(pts[i].date)} references={[55,60,110,115].map(value=>({value,label:`${value} 万亿`}))}/>
+    {!!pts.length&&<label className="chart-scrubber"><span>拖动选择交易日</span><input type="range" min={0} max={pts.length-1} step={1} value={Math.max(0,picked)} style={{"--scrub-progress":`${Math.max(0,picked)/Math.max(1,pts.length-1)*100}%`} as CSSProperties} onChange={event=>{setHover(null);selectDate(pts[Number(event.currentTarget.value)].date);}} aria-label="选择滚动累计交易日"/><strong>{selected?.date??"所选日无记录"}</strong></label>}
   </div>;
 }
 
@@ -335,54 +323,7 @@ function MobileHistory({days,result,provisional}:{days:Day[];result:Result|null;
 }
 
 function MarketChart({days,result,provisional}:{days:Day[];result:Result|null;provisional:string|null}) {
-  const {date,selectDate}=useObservation();
-  const [mode,setMode]=useState<ChartKey>("total"),[period,setPeriod]=useState("1y");
-  const [hover,setHover]=useState<number|null>(null);
-
-  const detail=new Map(result?.snapshot?.history.map(item=>[item.date,item])??[]);
-  const selectedMode=chartModes.find(item=>item.key===mode)!;
-  const allPoints=days.filter(day=>!(day.date===provisional&&(mode==="roll20"||mode==="avg20"))).map(day=>{
-    const extra=detail.get(day.date);
-    const value=mode==="star"?extra?.star:mode==="etf"?extra?.etf
-      :mode==="etf510300"?(result?.etf300?.get(day.date)??extra?.etf510300)
-      :day[mode];
-    return {date:day.date,value:typeof value==="number"&&value>0?value/selectedMode.scale:null,
-      source:mode==="etf"?extra?.etfSource:undefined,url:mode==="etf"?extra?.etfReferenceUrl:undefined};
-  }).filter((point):point is {date:string;value:number;source:string|undefined;url:string|undefined}=>point.value!==null);
-  const selection=selectChartRange(allPoints,period,undefined,days.at(-1)?.date),pts=selection.points;
-  const picked=asOfIndex(pts,date);
-  const setPicked=(i:number|null)=>{if(i!==null)selectDate(pts[i]?.date??null);};
-  const w=900,h=190,p=26,values=pts.map(point=>point.value);
-  const low=values.length?Math.min(...values):0, high=values.length?Math.max(...values):1;
-  const min=Math.max(0,low-(high-low||high*.1)*.2),max=high+(high-low||high*.1)*.2;
-  const x=(index:number)=>p+index*(w-p*2)/Math.max(1,pts.length-1);
-  const y=(value:number)=>h-p-(value-min)/(max-min||1)*(h-p*2);
-  const activeIndex=hover??picked;
-  const focus=activeIndex>=0?pts[activeIndex]:null;
-  return <section id="market-trends" className="panel multi-trend"><div className="panel-header"><div><p className="eyebrow">MARKET SERIES</p><h3>{navigationGroups[1].links[1].label}</h3></div><div className="panel-actions"><span>选择指标 · 悬停查看数值</span><DataDownload result={result} metric={mode}/></div></div>
-    <div className="chart-tabs" role="group" aria-label="趋势指标">{chartModes.filter(item=>item.key!=="roll20").map(item=><button
-      key={item.key} className={mode===item.key?"active":""} aria-pressed={mode===item.key}
-      onClick={()=>{setMode(item.key);setHover(null);setPicked(null)}}>{item.label}</button>)}</div>
-    <ChartRange label="成交额趋势时间尺度" value={period} onChange={key=>{setPeriod(key);setHover(null);}}/><RangeCoverage selection={selection}/>
-    <div className="chart-focus-readout" role="status">{focus?<><strong>{focus.date}</strong><span>{selectedMode.label} <b>{focus.value.toFixed(4)} {selectedMode.unit}</b></span>{focus.source&&<span>{focus.source}</span>}{hover===null&&date&&date!==focus.date&&<span className="readout-date-note">所选 {date} 暂无该指标，显示此前最近记录</span>}</>:<span>所选日该指标在当前区间无已核验值；拖动滑轨选择交易日。</span>}</div>
-    {pts.length<2?<div className="chart-empty">{pts.length===1?`${pts[0].date}：${pts[0].value.toFixed(2)} ${selectedMode.unit}；等待下一交易日以绘制趋势`:"该指标的已核实历史数据暂不足两日"}</div>
-    :<div className="line-frame extra-chart"><svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" role="img" aria-label={`${selectedMode.label}历史成交额趋势`} onClick={event=>{const rect=event.currentTarget.getBoundingClientRect(),px=(event.clientX-rect.left)/rect.width*w;const i=Math.max(0,Math.min(pts.length-1,Math.round((px-p)*(pts.length-1)/(w-p*2))));selectDate(pts[i].date);}}
-      onPointerMove={event=>{const rect=event.currentTarget.getBoundingClientRect();const px=(event.clientX-rect.left)/rect.width*w;
-        setHover(Math.max(0,Math.min(pts.length-1,Math.round((px-p)*(pts.length-1)/(w-p*2)))));}}
-      onPointerLeave={()=>setHover(null)}>
-      {[0,1,2].map(i=><g key={i}><line x1={p} x2={w-p} y1={p+i*(h-2*p)/2} y2={p+i*(h-2*p)/2} stroke="#38565a" strokeDasharray="4 6"/><text x={w-p} y={p+i*(h-2*p)/2-5} textAnchor="end" fill="#abc6c1" fontSize="14">{(max-i*(max-min)/2).toFixed(2)}</text></g>)}
-      <path d={pts.map((point,index)=>`${index?"L":"M"}${x(index)},${y(point.value)}`).join(" ")} fill="none" stroke="#62d4bd" strokeWidth="3" vectorEffect="non-scaling-stroke"/>
-      {focus&&<circle cx={x(activeIndex)} cy={y(focus.value)} r="7" fill="#d5fff0"/>}
-    </svg>
-    <div className="chart-axis"><span>{pts[0].date}</span><span>{pts.at(-1)!.date}</span></div>
-    <label className="chart-scrubber"><span>拖动选择交易日</span><input type="range" min={0} max={pts.length-1} step={1} value={Math.max(0,activeIndex)} style={{"--scrub-progress":`${Math.max(0,activeIndex)/(pts.length-1)*100}%`} as CSSProperties}
-      onChange={event=>{setHover(null);setPicked(Number(event.currentTarget.value))}} aria-label={`选择${selectedMode.label}趋势交易日`}/><strong>{focus?.date??"所选日该指标缺失"}</strong></label>
-    </div>}
-    {mode==="etf"&&pts.some(point=>point.url)&&<details className="chart-sources"><summary>查看 ETF 历史补录来源（{pts.filter(point=>point.url).length} 个交易日）</summary>
-      <div>{pts.filter(point=>point.url).map(point=><a key={point.date} href={point.url} target="_blank" rel="noreferrer">{point.date} · 财闻日报 · {point.value.toFixed(2)} 亿元</a>)}</div></details>}
-    {mode==="etf"&&focus?.url&&<p className="fine">{focus.date} 为历史报道补录：<a href={focus.url} target="_blank" rel="noreferrer">查看财闻 ETF 日报</a>。与定时采集记录分开标注来源。</p>}
-    <details className="compact-note"><summary>趋势口径说明</summary><p className="fine">{provisional&&"最新交易日的日成交额曲线为盘中暂计；20 日累计和均量曲线只展示完整交易日。"}科创板和 ETF 的历史值从已核实记录逐日积累；ETF 早期补录值单独标明来源。单只 ETF 包含在 ETF 总额中，科创板包含在沪市内，请勿横向相加。</p></details>
-  </section>;
+  return <MarketComparison days={days} details={result?.snapshot?.history??[]} fund={result?.etf300} provisional={provisional} source={result?.source} checkedAt={result?.checkedAt} download={key=><DataDownload result={result} metric={key} iconOnly/>}/>;
 }
 
 function TrendExplorer({days,result,provisional}:{days:Day[];result:Result|null;provisional:string|null}){
@@ -398,10 +339,10 @@ function TrendExplorer({days,result,provisional}:{days:Day[];result:Result|null;
     reveal(new CustomEvent("polaris:reveal",{detail:window.location.hash.slice(1)}));
     return()=>document.removeEventListener("polaris:reveal",reveal);
   },[]);
-  return <section id="trends" className="panel trend-explorer" aria-label="历史趋势"><div className="trend-heading"><h3>历史趋势</h3><span>切换指标 · 悬停查看 · 滑轨选日</span></div>
+  return <section id="trends" className="panel trend-explorer" aria-label="历史趋势"><div className="trend-heading"><h3>历史趋势</h3></div>
     <div className="trend-view-tabs" role="group" aria-label="趋势分类">{[["market","成交额"],["rolling","20 日累计"]].map(([key,label])=><button key={key} aria-pressed={view===key} aria-controls={`trend-${key}-panel`} onClick={()=>setView(key)}>{label}</button>)}</div>
     <div id="trend-market-panel" hidden={view!=="market"}><MarketChart days={days} result={result} provisional={provisional}/></div>
-    <div id="trend-rolling-panel" hidden={view!=="rolling"}><section id="rolling-trend"><div className="panel-header"><div><h3>滚动累计趋势</h3><p className="fine">近 20 个完整交易日合计 · 单位：万亿元</p></div><DataDownload result={result} metric="roll20"/></div><Chart data={provisional?days.slice(0,-1):days}/><details className="compact-note"><summary>滚动计算说明</summary><p className="fine">每一点为该日及之前 19 个完整交易日的成交额合计；图中参考线对应北极星的滚动累计区间。悬停可查看当日、均量与资金温度。</p></details></section></div>
+    <div id="trend-rolling-panel" hidden={view!=="rolling"}><section id="rolling-trend"><div className="panel-header"><div><h3>滚动累计趋势</h3></div><div className="flow-actions"><DataDownload result={result} metric="roll20"/><SectionInfo label="20日滚动累计"><p>每一点为该日及之前19个完整交易日的成交额合计；参考线对应北极星的经验观察区间。悬停或拖动可同时查看当日、均额与资金温度。盘中记录不参与完整20日累计。</p></SectionInfo></div></div><Chart data={provisional?days.slice(0,-1):days}/></section></div>
 
   </section>;
 }
@@ -582,31 +523,31 @@ function Dashboard() {
       {error&&<div className="notice error" role="alert">{error} <button onClick={refresh}>重试</button></div>}
       <section id={navigationGroups[0].id} className="observation-group workspace-view" role="tabpanel" aria-labelledby="tab-today" hidden={view!=="today"}><ObservationHeading index={0}/>
       <div id="overview" className="metrics overview-metrics">
-        <article className="metric primary"><div className="metric-title">沪深两市成交额<DataDownload result={result} metric="total" iconOnly/></div><div className="big">{latest?wan(latest.total):"—"}<span>万亿元</span></div><p className="overview-note">{provisional?"盘中暂计 · 收盘后计算日变化":delta===null?"等待完整数据":`较上日 ${delta>=0?"+":""}${delta.toFixed(1)}%`}</p><div className="metric-actions"><a href="#guide-daily">指南针 · 解读参考</a></div></article>
-        <article className="metric temperature-metric"><div className="metric-title">资金温度计<DataDownload result={result} metric="heat" iconOnly/></div><div className="big">{heat!==undefined?(heat*100).toFixed(1):"—"}<span>%</span></div><p className="overview-note">{provisional?"待收盘核实后计算":`当日 ÷ 20 日均量 · ${heat!==undefined?heat.toFixed(2):"—"} 倍`}</p>{heatMark(heat)&&<a className="metric-mark" href="#guide-heat">{heatMark(heat)}</a>}<div className="metric-actions"><a href="#guide-heat">资金温度 · 解读参考</a></div></article>
-        <article id="rolling" className="metric rolling-overview"><div className="metric-title">近 20 日累计<DataDownload result={result} metric="roll20" iconOnly/></div><div className="big">{complete?.roll20!==undefined?wan(complete.roll20):"—"}<span>万亿元</span></div><p className="overview-note">{provisional&&complete?`截至 ${complete.date}，盘中不计入`:complete?.roll20!==undefined&&completePrev?.roll20!==undefined?`较上一交易日 ${((complete.roll20/completePrev.roll20-1)*100).toFixed(1)}%`:"累计 20 个完整交易日后显示"}</p>{!provisional&&rollingMark(complete?.roll20)&&<a className="metric-mark" href="#guide-rolling">{rollingMark(complete?.roll20)}</a>}<div className="overview-baseline"><span className="overview-baseline-label">20 日均额</span><span className="overview-baseline-value"><b>{complete?.avg20!==undefined?yi(complete.avg20):"—"}</b><span className="overview-baseline-unit">亿元 / 日</span></span><DataDownload result={result} metric="avg20" iconOnly/></div><div className="metric-actions"><a href="#guide-rolling">北极星 · 解读参考</a><a href="#rolling-trend">查看趋势</a></div></article>
+        <article className="metric primary"><div className="metric-title">沪深两市成交额<DataDownload result={result} metric="total" iconOnly/></div><div className="big">{latest?wan(latest.total):"—"}<span>万亿元</span></div><p className="overview-note">{!latest?(loading?"读取中":"暂无记录"):provisional?"盘中暂计":delta===null?"暂无前日对比":`较上日 ${delta>=0?"+":""}${delta.toFixed(1)}%`}</p><div className="metric-actions"><a href="#guide-daily">指南针 · 解读参考</a></div></article>
+        <article className="metric temperature-metric"><div className="metric-title">资金温度计<DataDownload result={result} metric="heat" iconOnly/></div><div className="big">{heat!==undefined?(heat*100).toFixed(1):"—"}<span>%</span></div><p className="overview-note">{provisional?"待收盘":heat!==undefined?`${heat.toFixed(2)} 倍`:loading?"读取中":"待核实"}</p>{heatMark(heat)&&<a className="metric-mark" href="#guide-heat">{heatMark(heat)}</a>}<div className="metric-actions"><a href="#guide-heat">资金温度 · 解读参考</a></div></article>
+        <article id="rolling" className="metric rolling-overview"><div className="metric-title">近 20 日累计<DataDownload result={result} metric="roll20" iconOnly/></div><div className="big">{complete?.roll20!==undefined?wan(complete.roll20):"—"}<span>万亿元</span></div><p className="overview-note">{!latest?(loading?"读取中":"暂无记录"):provisional&&complete?`截至 ${complete.date}`:complete?.roll20!==undefined&&completePrev?.roll20!==undefined?`较上一交易日 ${((complete.roll20/completePrev.roll20-1)*100).toFixed(1)}%`:"历史不足20日"}</p>{!provisional&&rollingMark(complete?.roll20)&&<a className="metric-mark" href="#guide-rolling">{rollingMark(complete?.roll20)}</a>}<div className="overview-baseline"><span className="overview-baseline-label">20 日均额</span><span className="overview-baseline-value"><b>{complete?.avg20!==undefined?yi(complete.avg20):"—"}</b><span className="overview-baseline-unit">亿元 / 日</span></span><DataDownload result={result} metric="avg20" iconOnly/></div><div className="metric-actions"><a href="#guide-rolling">北极星 · 解读参考</a><a href="#rolling-trend">查看趋势</a></div></article>
         <MarginOverview/>
       </div>
       <OverviewChart days={days} provisional={chartProvisional} onDownload={()=>result&&downloadHistory(result)}/>
       <BasketPeriods marketDate={latest?.date}/>
       </section>
       <section id={navigationGroups[1].id} className="observation-group workspace-view" role="tabpanel" aria-labelledby="tab-market" hidden={view!=="market"}><ObservationHeading index={1}/>
-      <section id="market-depth" className="panel market-depth"><div className="panel-header"><div><p className="eyebrow">MARKET DEPTH / DAILY</p><h3>{navigationGroups[1].links[0].label}</h3></div><span>{latest?.date??"等待数据"} · 单位：亿元</span></div>
+      <section id="market-depth" className="panel market-depth"><div className="panel-header"><div><p className="eyebrow">MARKET DEPTH / DAILY</p><h3>{navigationGroups[1].links[0].label}</h3></div><div className="flow-actions"><span className="data-unit">{latest?.date??"等待数据"} · 亿元</span><SectionInfo label="市场成交额"><p>沪深成交额、科创板、ETF和单只ETF按各自已核验口径展示。科创板为沪市子集，510300为沪深300ETF华泰柏瑞；包含关系不代表可相加。</p>{latestDetail?.etfSh!==undefined&&latestDetail?.etfSz!==undefined&&<p className="fine etf-breakdown">ETF 分市场：沪市 {yi(latestDetail.etfSh)} 亿元 <DataDownload result={result} metric="etfSh" iconOnly/>{relativeMark(latestDetail.etfSh,prevDetail?.etfSh,etfComparable)&&<span className="metric-mark neutral">{relativeMark(latestDetail.etfSh,prevDetail?.etfSh)}</span>}＋深市 {yi(latestDetail.etfSz)} 亿元 <DataDownload result={result} metric="etfSz" iconOnly/>{relativeMark(latestDetail.etfSz,prevDetail?.etfSz,etfComparable)&&<span className="metric-mark neutral">{relativeMark(latestDetail.etfSz,prevDetail?.etfSz)}</span>}；核对于 {latestDetail.etfCheckedAt?new Date(latestDetail.etfCheckedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"}):"未知"}（北京时间）。</p>}
+        <p className="fine">ETF 已核对 {latestDetail?.etfCount?.toLocaleString("zh-CN")??"—"} 只；来源：{latestDetail?.etfSource??"待核实"}。细分项与上层市场之间存在包含关系，不应直接相加。ETF 为沪深场内 ETF 成交额，不等同全部基金；510300 已计入 ETF。科创板最近核对：{latestDetail?.starCheckedAt?new Date(latestDetail.starCheckedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"}):"待核实"}；来源：{latestDetail?.starSource??"待核实"}。</p>{latest&&latestDetail?.star===undefined&&<p>科创板同日分类成交额暂缺，正在按原口径补采；不使用科创综指等不同口径代填。</p>}</SectionInfo></div></div>
         <div className="depth-list">{[
-          {metric:"total",label:"沪深两市",value:latest?.total,note:"沪市＋深市",mark:relativeMark(latest?.total,prev?.total,comparable)},
-          {metric:"sh",label:"上证市场",value:latest?.sh,note:"包含科创板",mark:relativeMark(latest?.sh,prev?.sh,comparable)},
-          {metric:"sz",label:"深证市场",value:latest?.sz,note:"沪深合计的深市部分",mark:relativeMark(latest?.sz,prev?.sz,comparable)},
-          {metric:"star",label:"科创板",value:latestDetail?.star,note:latestDetail?.starSource?.includes("浏览器补采")?"竞价口径参考 · 待交易所核对":"沪市子集 · 上交所分类成交",mark:relativeMark(latestDetail?.star,prevDetail?.star,detailComparable)},
-          {metric:"etf",label:"沪深 ETF",value:latestDetail?.etf,note:"场内 ETF · 含 510300",mark:relativeMark(latestDetail?.etf,prevDetail?.etf,etfComparable)},
-          {metric:"etf510300",label:"510300",value:etf300??undefined,note:"沪深300ETF华泰柏瑞 · ETF 总额子集",mark:relativeMark(etf300,prevEtf300,comparable)}
-        ].map((item,index)=><div className={`depth-row depth-${index}`} key={item.label}><div className="depth-name"><div className="depth-heading"><strong>{item.label}</strong>{item.mark&&<span className="metric-mark neutral">{item.mark}</span>}</div><small>{item.note}</small></div>
+          {metric:"total",label:"沪深两市",value:latest?.total,note:"",mark:relativeMark(latest?.total,prev?.total,comparable)},
+          {metric:"sh",label:"上证市场",value:latest?.sh,note:"",mark:relativeMark(latest?.sh,prev?.sh,comparable)},
+          {metric:"sz",label:"深证市场",value:latest?.sz,note:"",mark:relativeMark(latest?.sz,prev?.sz,comparable)},
+          {metric:"star",label:"科创板",value:latestDetail?.star,note:latestDetail?.starSource?.includes("浏览器补采")?"竞价口径参考 · 待交易所核对":"",mark:relativeMark(latestDetail?.star,prevDetail?.star,detailComparable)},
+          {metric:"etf",label:"沪深 ETF",value:latestDetail?.etf,note:"",mark:relativeMark(latestDetail?.etf,prevDetail?.etf,etfComparable)},
+          {metric:"etf510300",label:"510300",value:etf300??undefined,note:"沪深300ETF华泰柏瑞",mark:relativeMark(etf300,prevEtf300,comparable)}
+        ].map((item,index)=><div className={`depth-row depth-${index}`} key={item.label}><div className="depth-name"><div className="depth-heading"><strong>{item.label}</strong>{item.mark&&<span className="metric-mark neutral">{item.mark}</span>}</div>{item.note&&<small>{item.note}</small>}</div>
           <div className="depth-data"><b>{item.value!==undefined&&item.value!==null?yi(item.value):"—"}</b><span>{item.value!==undefined&&item.value!==null?"亿元":"同日数据待核实"}</span><DataDownload result={result} metric={item.metric as MetricKey} iconOnly/></div>
           <div className="depth-bar"><span style={{width:`${latest&&item.value?Math.max(1,item.value/latest.total*100):0}%`}}/></div></div>)}</div>
         <MarketStructure date={latest?.date} sh={latest?.sh} sz={latest?.sz} star={latestDetail?.star} etf={latestDetail?.etf} single={etf300}/>
         {detailStatus&&<p className="fine" role="status">{detailStatus}</p>}
-        {latest&&latestDetail?.star===undefined&&<p className="fine">科创板：同日可核验的分类成交额暂缺；正在通过定时任务与浏览器直连补采，不使用科创综指等不同口径代填。</p>}
-        <details className="compact-note market-audit"><summary>ETF 分市场、覆盖范围与核验来源</summary>{latestDetail?.etfSh!==undefined&&latestDetail?.etfSz!==undefined&&<p className="fine etf-breakdown">ETF 分市场：沪市 {yi(latestDetail.etfSh)} 亿元 <DataDownload result={result} metric="etfSh" iconOnly/>{relativeMark(latestDetail.etfSh,prevDetail?.etfSh,etfComparable)&&<span className="metric-mark neutral">{relativeMark(latestDetail.etfSh,prevDetail?.etfSh)}</span>}＋深市 {yi(latestDetail.etfSz)} 亿元 <DataDownload result={result} metric="etfSz" iconOnly/>{relativeMark(latestDetail.etfSz,prevDetail?.etfSz,etfComparable)&&<span className="metric-mark neutral">{relativeMark(latestDetail.etfSz,prevDetail?.etfSz)}</span>}；核对于 {latestDetail.etfCheckedAt?new Date(latestDetail.etfCheckedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"}):"未知"}（北京时间）。</p>}
-        <p className="fine">ETF 已核对 {latestDetail?.etfCount?.toLocaleString("zh-CN")??"—"} 只；来源：{latestDetail?.etfSource??"待核实"}。细分项与上层市场之间存在包含关系，不应直接相加。ETF 为沪深场内 ETF 成交额，不等同全部基金；510300 已计入 ETF。科创板最近核对：{latestDetail?.starCheckedAt?new Date(latestDetail.starCheckedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"}):"待核实"}；来源：{latestDetail?.starSource??"待核实"}。</p></details><p className="fine scope-note">科创板包含在沪市内；510300 包含在 ETF 内。细分项不可相加。</p>
+
+
       </section>
       <TrendExplorer days={days} result={result} provisional={chartProvisional}/>
       </section>

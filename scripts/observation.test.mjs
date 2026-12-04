@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {asOfIndex,strictSum,stageValues,stageWindows} from '../lib/observation.ts';
 import {calendarMonthsBefore,selectChartRange,chartPeriods} from '../lib/chartRange.ts';
 import {basketRange} from '../lib/etfBasket.ts';
+import {turnoverComparison,seriesPath,axisBounds} from '../lib/chartSeries.ts';
 
 const dates=Array.from({length:281},(_,i)=>{const d=new Date('2025-11-01T00:00:00Z');d.setUTCDate(d.getUTCDate()+i);return d.toISOString().slice(0,10);}).filter(d=>![0,6].includes(new Date(d).getUTCDay()));
 const rows=dates.map((date,i)=>({date,value:i+1,category:i%2?0:-10}));
@@ -69,4 +70,25 @@ test('range limits are explicit, custom dates never leak future records, and emp
   assert.equal(selectChartRange(r,'1m').points[0].v,0);
   assert.equal(selectChartRange(r,'10d').partial,true);
   assert.equal(selectChartRange(rows,'10d').points.length,10);
+});
+
+test('multi-series turnover uses exact dates and existing yuan units; missing detail is never filled',()=>{
+  const days=[{date:'2026-11-26',sh:6000,sz:7000,total:13000,avg20:16000},{date:'2026-11-27',sh:9000,sz:10000,total:19000,avg20:16200},{date:'2026-11-30',sh:10000,sz:12000,total:22000,avg20:16500}];
+  const detail=[{date:'2026-11-26',star:1200,starSource:'交易所分类核验',etf:2000,etf510300:20},{date:'2026-11-30',star:1700,etf:2300,etf510300:30}];
+  const points=turnoverComparison(days,detail,new Map([['2026-11-27',0]]),'2026-11-30');
+  assert.equal(points[0].starSource,'交易所分类核验');assert.equal(points[0].values.total,13000);assert.equal(points[0].values.star,1200);
+  assert.equal(points[1].values.etf,null);assert.equal(points[1].values.star,null);
+  assert.equal(points[1].values.etf510300,0);assert.equal(points[2].values.etf510300,30);
+  assert.equal(points[2].values.avg20,null);assert.equal(points[1].values.avg20,16200);
+  assert.equal(days[2].avg20,16500);
+});
+test('line paths break at missing values, preserve zero and retain each original daily index',()=>{
+  assert.equal(seriesPath([1,null,3,0,undefined,2],i=>i,v=>v),'M0,1 M2,3 L3,0 M5,2');
+  assert.equal(seriesPath([null,undefined],i=>i,v=>v),'');
+});
+test('stock and flow axes keep independent ranges and a meaningful zero for signed bars',()=>{
+  const balance=axisBounds([25000,26000],false),flow=axisBounds([-300,0,100]);
+  assert(balance.min>24000&&balance.max>26000);assert(flow.min< -300&&flow.max>100);
+  assert.deepEqual(axisBounds([0,0]),{min:0,max:1});
+  assert.deepEqual(axisBounds([null,NaN]),{min:0,max:1});
 });

@@ -4,6 +4,7 @@ import {Download,RefreshCw} from "lucide-react";
 import {dataUrls} from "@/lib/dataDelivery";
 import {useObservation} from "./ObservationContext";
 import {asOfIndex} from "@/lib/observation";
+import SectionInfo from './SectionInfo';
 import {navigationGroups} from "@/lib/navigation";
 import {validEtfFlows,type EtfFlowSnapshot,type EtfFlowRow} from "@/lib/etfFlows";
 
@@ -78,17 +79,16 @@ export default function EtfFlows({refreshKey,marketDate}:{refreshKey?:string;mar
     catch(e){setError(e instanceof Error?e.message:"历史下载失败");}
     finally{setDownloading(false);}
   };
-  const delayed=!!(snapshot&&marketDate&&snapshot.asOf<marketDate);
   return <section className={`panel etf-flows ${expanded?"flow-expanded":""}`} id="etf-inflows">
     <div className="panel-header"><div><p className="eyebrow">ETF DAILY NET INFLOWS</p>
-      <h3>{navigationGroups[2].links[0].label}</h3><p className="flow-subtitle">按净流入金额降序 · 净申购赎回估算 · 单位：亿元</p></div>
-      <div className="flow-actions"><button className="data-export" onClick={()=>snapshot&&saveCsv([snapshot])} disabled={!snapshot}><Download size={14}/>下载本期</button>
+      <h3>{navigationGroups[2].links[0].label}</h3><p className="flow-subtitle">申赎估算 · 亿元</p></div>
+      <div className="flow-actions"><SectionInfo label="ETF净流入前20"><p>按数据源净申购赎回估算金额降序排列，资金净流入与二级市场主力资金流向分开统计。成交额匹配榜单同一交易日。</p>{snapshot&&<><p className="fine">净流入：<a href={snapshot.sourceUrl} target="_blank" rel="noreferrer">{snapshot.source}</a>；同日成交额：腾讯财经日线。净流入采用数据源申赎估算原值，与二级市场主力资金流向、成交额分开统计。核验：{new Date(snapshot.generatedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})}（北京时间）。申赎统计通常晚于收盘行情，未发布或未通过核验时保留最近合格榜单。历史从首次成功采集起累计，最多保留 300 期。</p></>}</SectionInfo><button className="data-export" onClick={()=>snapshot&&saveCsv([snapshot])} disabled={!snapshot}><Download size={14}/>下载本期</button>
         <button className="data-export" onClick={downloadArchive} disabled={!snapshot||downloading}><Download size={14}/>{downloading?"下载中…":"下载历史"}</button>
         <button className="data-export icon-only" onClick={()=>void refresh()} disabled={loading} title="重新读取已核验榜单" aria-label="刷新 ETF 榜单"><RefreshCw size={14} className={loading?"spinning":""}/></button></div>
     </div>
     {snapshot?<>
       <div className="flow-date"><strong>统计交易日 · {snapshot.asOf}</strong><span>已核验 {snapshot.universeCount.toLocaleString("zh-CN")} 只的数据源排名</span></div>
-      {delayed&&<p className="fine flow-delay">行情 {marketDate}；净流入榜截至 {snapshot.asOf}，成交额取同日。</p>}
+
       <table className="flow-table"><thead><tr><th scope="col">排名</th><th scope="col">代码 / ETF 名称</th><th scope="col">资金净流入</th><th scope="col">同日成交额</th><th scope="col"><span className="sr-only">下载</span></th></tr></thead>
         <tbody id="etf-ranking-rows">{snapshot.rows.map(row=><tr key={row.code}><td className="flow-rank">{String(row.rank).padStart(2,"0")}</td>
           <td className="flow-name"><a href={`https://fund.stockstar.com/funds/${row.code}.shtml`} target="_blank" rel="noreferrer" title={row.fullName}>{row.name}</a><span>{row.code}</span></td>
@@ -96,7 +96,7 @@ export default function EtfFlows({refreshKey,marketDate}:{refreshKey?:string;mar
           <td className="flow-amount"><small>成交额</small><strong>{number(row.turnoverYi)}</strong></td>
           <td className="flow-download"><button className="data-export icon-only" title={`下载 ${row.code} 本期数据`} aria-label={`下载 ${row.name} 数据`} onClick={()=>saveCsv([snapshot],row)}><Download size={13}/></button></td></tr>)}</tbody></table>
       <button className="flow-mobile-more" aria-expanded={expanded} aria-controls="etf-ranking-rows" onClick={()=>setExpanded(!expanded)}>{expanded?"收起明细":`展开全部 ${snapshot.rows.length} 只 ETF`}</button>
-      <details className="compact-note flow-provenance"><summary>数据口径与核验</summary><p className="fine">净流入：<a href={snapshot.sourceUrl} target="_blank" rel="noreferrer">{snapshot.source}</a>；同日成交额：腾讯财经日线。净流入采用数据源申赎估算原值，与二级市场主力资金流向、成交额分开统计。核验：{new Date(snapshot.generatedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})}（北京时间）。申赎统计通常晚于收盘行情，未发布或未通过核验时保留最近合格榜单。历史从首次成功采集起累计，最多保留 300 期。</p></details>
+
     </>:<p className="empty">{loading?"正在读取已核验 ETF 榜单…":date?`所选 ${date} 暂无已核验榜单，不使用未来数据。`:"ETF 榜单暂缺，请稍后刷新"}</p>}
     {error&&<p className="fine" role="status">{error}{snapshot?"；保留上次核验结果。":"。"}</p>}
   </section>;

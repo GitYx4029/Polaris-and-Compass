@@ -1,0 +1,33 @@
+"use client";
+import {axisBounds,seriesPath} from '@/lib/chartSeries';
+import {useChartWidth} from './useChartWidth';
+
+export type PlotLine={key:string;label:string;color:string;values:(number|null|undefined)[];dashed?:boolean};
+export type PlotBars={label:string;values:(number|null|undefined)[]};
+type Props={dates:string[];lines:PlotLine[];bars?:PlotBars;leftLabel:string;rightLabel?:string;label:string;active:number;onHover:(index:number|null)=>void;onSelect:(index:number)=>void;includeZero?:boolean;height?:number;references?:{value:number;label:string}[]};
+const tick=(value:number)=>value.toLocaleString('zh-CN',{maximumFractionDigits:Math.abs(value)<10?2:0});
+
+export default function TimeSeriesPlot({dates,lines,bars,leftLabel,rightLabel,label,active,onHover,onSelect,includeZero=true,height:h=230,references=[]}:Props){
+  const {ref,width:w}=useChartWidth(220),left=52,right=w-(bars?56:14),top=20,bottom=h-22;
+  const lineValues=lines.flatMap(l=>l.values),bounds=axisBounds(lineValues,includeZero),barBounds=axisBounds(bars?.values??[]);
+  const hasValues=[...lineValues,...(bars?.values??[])].some(v=>v!=null&&Number.isFinite(v));
+  const x=(i:number)=>left+i/Math.max(1,dates.length-1)*(right-left);
+  const y=(v:number)=>bottom-(v-bounds.min)/(bounds.max-bounds.min||1)*(bottom-top);
+  const by=(v:number)=>bottom-(v-barBounds.min)/(barBounds.max-barBounds.min||1)*(bottom-top);
+  const pointer=(clientX:number,rect:DOMRect)=>Math.max(0,Math.min(dates.length-1,Math.round(((clientX-rect.left)/rect.width*w-left)/(right-left)*(dates.length-1))));
+  const barWidth=Math.max(.5,(right-left)/Math.max(1,dates.length)*.65),inside=active>=0&&active<dates.length;
+  return <div className="time-series-plot" ref={ref}><div className="plot-axis-labels"><span>{leftLabel}</span>{bars&&<span>{rightLabel}</span>}</div>
+    {dates.length>1&&hasValues?<svg viewBox={`0 0 ${w} ${h}`} style={{height:h}} role="img" aria-label={label}
+      onPointerMove={e=>onHover(pointer(e.clientX,e.currentTarget.getBoundingClientRect()))} onPointerLeave={()=>onHover(null)} onClick={e=>onSelect(pointer(e.clientX,e.currentTarget.getBoundingClientRect()))}>
+      {[0,.5,1].map(t=><g key={t}><line x1={left} x2={right} y1={top+t*(bottom-top)} y2={top+t*(bottom-top)} stroke="var(--view-border)" strokeDasharray="3 6"/>
+        <text x={left-7} y={top+t*(bottom-top)+4} textAnchor="end" fill="#a6bbc2" fontSize="12">{tick(bounds.max-t*(bounds.max-bounds.min))}</text>
+        {bars&&<text x={right+7} y={top+t*(bottom-top)+4} textAnchor="start" fill="#a6bbc2" fontSize="12">{tick(barBounds.max-t*(barBounds.max-barBounds.min))}</text>}
+      </g>)}
+      {references.filter(r=>r.value>bounds.min&&r.value<bounds.max).map(r=><g key={r.value}><line x1={left} x2={right} y1={y(r.value)} y2={y(r.value)} stroke="#a3b781" strokeDasharray="5 6"/><text x={right-3} y={y(r.value)-5} textAnchor="end" fill="#b7c6a8" fontSize="11">{r.label}</text></g>)}
+      {bars&&<><line x1={left} x2={right} y1={by(0)} y2={by(0)} stroke="#849b94" strokeOpacity=".65"/>{barBounds.min<0&&barBounds.max>0&&Math.abs(barBounds.max+barBounds.min)/(barBounds.max-barBounds.min)>.08&&<text x={right+7} y={by(0)+4} fill="#c3d7cc" fontSize="12">0</text>}{bars.values.map((v,i)=>v==null||!Number.isFinite(v)||v===0?null:<rect key={dates[i]} x={x(i)-barWidth/2} y={Math.min(by(v),by(0))} width={barWidth} height={Math.abs(by(v)-by(0))} fill={v>0?'#75d9bf':'#dfb77b'} opacity=".65"/>)}</>}
+      {lines.map(line=><path key={line.key} data-series={line.key} d={seriesPath(line.values,x,y)} stroke={line.color} strokeWidth="2" strokeDasharray={line.dashed?'5 4':undefined} fill="none" vectorEffect="non-scaling-stroke"/>)}
+      {inside&&<><line x1={x(active)} x2={x(active)} y1={top} y2={bottom} stroke="#d7eee6" strokeDasharray="3 4"/>{lines.map(line=>{const v=line.values[active];return v==null?null:<circle key={line.key} cx={x(active)} cy={y(v)} r="4" fill={line.color} stroke="var(--view-canvas)" strokeWidth="1.5"/>;})}</>}
+    </svg>:<p className="chart-empty">当前区间暂无足够的已核验数据。</p>}
+    {!!dates.length&&<div className="chart-axis"><span>{dates[0]}</span><span>{dates.at(-1)}</span></div>}
+  </div>;
+}
