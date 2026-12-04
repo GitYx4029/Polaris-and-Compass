@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./dashboard-theme.css";
 
 export const metadata: Metadata = {
   title: "大A观测助手",
-  description: "沪深A股单日成交额与20个交易日滚动累计。",
-  other: {
-    "codex-preview": "development",
-  },
+  description: "沪深成交活跃度、宽基ETF申赎与融资杠杆，支持历史对比、数据下载和投资观点分享。",
   icons: {
     icon: "/favicon.svg",
     shortcut: "/favicon.svg",
