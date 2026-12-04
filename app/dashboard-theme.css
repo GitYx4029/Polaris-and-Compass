@@ -289,6 +289,8 @@
 }
 .dashboard-layout .chart-focus-readout > strong { color: var(--view-accent); font-size: 14px; }
 .dashboard-layout .chart-focus-readout b { color: #f0f8f3; font-size: 16px; font-weight: 650; white-space: nowrap; }
+.dashboard-layout .chart-focus-readout b.is-unavailable,
+.dashboard-layout .chart-focus-readout > span:only-child { color: var(--view-muted); font-size: 14px; font-weight: 400; }
 .dashboard-layout .chart-focus-readout .readout-date-note { width: 100%; font-size: 13px; color: #dbc597; }
 .dashboard-layout .basket-toolbar > .chart-range { flex: 1; }
 .dashboard-layout .basket-chart { min-height: 0; padding-bottom: 0; }
