@@ -1,7 +1,9 @@
 "use client";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import {Download,RefreshCw} from "lucide-react";
 import {dataUrls} from "@/lib/dataDelivery";
+import {useObservation} from "./ObservationContext";
+import {asOfIndex} from "@/lib/observation";
 import {navigationGroups} from "@/lib/navigation";
 import {validEtfFlows,type EtfFlowSnapshot,type EtfFlowRow} from "@/lib/etfFlows";
 
@@ -28,7 +30,11 @@ function saveCsv(snapshots:EtfFlowSnapshot[],row?:EtfFlowRow){
 }
 
 export default function EtfFlows({refreshKey,marketDate}:{refreshKey?:string;marketDate?:string}){
-  const [snapshot,setSnapshot]=useState<EtfFlowSnapshot|null>(null);
+  const {date}=useObservation();
+  const [latestSnapshot,setSnapshot]=useState<EtfFlowSnapshot|null>(null);
+  const [archive,setArchive]=useState<EtfFlowSnapshot[]|null>(null);
+  const snapshot=date&&latestSnapshot&&date<latestSnapshot.asOf
+    ?archive?.[asOfIndex((archive??[]).map(s=>({date:s.asOf})),date)]??null:latestSnapshot;
   const [loading,setLoading]=useState(true),[error,setError]=useState("");
   const [expanded,setExpanded]=useState(false),[downloading,setDownloading]=useState(false);
   const refresh=useCallback(async(signal?:AbortSignal)=>{
@@ -45,17 +51,31 @@ export default function EtfFlows({refreshKey,marketDate}:{refreshKey?:string;mar
     finally{if(!signal?.aborted)setLoading(false);}
   },[]);
   useEffect(()=>{const controller=new AbortController();void refresh(controller.signal);
-    return()=>controller.abort();},[refresh,refreshKey]);
+    const again=()=>{setArchive(null);void refresh(controller.signal);};document.addEventListener("polaris:refresh",again);
+    const timer=setInterval(()=>{if(!document.hidden)void refresh(controller.signal);},300000);
+    return()=>{controller.abort();clearInterval(timer);document.removeEventListener("polaris:refresh",again);};},[refresh,refreshKey]);
+  useEffect(()=>{setArchive(null);},[latestSnapshot?.asOf]);
+  const archiveRequest=useRef<Promise<EtfFlowSnapshot[]>|null>(null);
+  const readArchive=useCallback(()=>{
+    if(!archiveRequest.current)archiveRequest.current=readFile("etf-flows-history.json").then(value=>{
+      const a=value as {schemaVersion:number;sessions:unknown[]};
+      if(a.schemaVersion!==1||!Array.isArray(a.sessions)||!a.sessions.length||!a.sessions.every(validEtfFlows))throw Error("历史榜单未通过核验");
+      const sessions=a.sessions as EtfFlowSnapshot[];
+      if(sessions.some((s,i)=>i>0&&s.asOf<=sessions[i-1].asOf))throw Error("历史榜单日期顺序异常");
+      return sessions;
+    }).finally(()=>{archiveRequest.current=null;});
+    return archiveRequest.current;
+  },[]);
+  useEffect(()=>{
+    if(!date||!latestSnapshot||date>=latestSnapshot.asOf||archive)return;
+    let alive=true;
+    void readArchive().then(sessions=>{if(alive){setArchive(sessions);setError("");}}).catch(()=>{if(alive)setError("所选日前的榜单暂不可用；不以之后的榜单代替。");});
+    return()=>{alive=false;};
+  },[date,latestSnapshot,archive,readArchive]);
   const downloadArchive=async()=>{
     if(!snapshot)return;setDownloading(true);
-    try{
-      const archive=await readFile("etf-flows-history.json") as {schemaVersion:number;sessions:unknown[]};
-      if(archive.schemaVersion!==1||!Array.isArray(archive.sessions)||!archive.sessions.length||
-        !archive.sessions.every(validEtfFlows))throw new Error("历史榜单未通过校验");
-      const sessions=archive.sessions as EtfFlowSnapshot[];
-      if(sessions.some((s,i)=>i>0&&s.asOf<=sessions[i-1].asOf))throw new Error("历史日期重复或顺序异常");
-      saveCsv(sessions);setError("");
-    }catch(e){setError(e instanceof Error?e.message:"历史下载失败");}
+    try{const sessions=await readArchive();setArchive(sessions);saveCsv(sessions);setError("");}
+    catch(e){setError(e instanceof Error?e.message:"历史下载失败");}
     finally{setDownloading(false);}
   };
   const delayed=!!(snapshot&&marketDate&&snapshot.asOf<marketDate);
@@ -70,14 +90,14 @@ export default function EtfFlows({refreshKey,marketDate}:{refreshKey?:string;mar
       <div className="flow-date"><strong>统计交易日 · {snapshot.asOf}</strong><span>已核验 {snapshot.universeCount.toLocaleString("zh-CN")} 只的数据源排名</span></div>
       {delayed&&<p className="fine flow-delay">行情 {marketDate}；净流入榜截至 {snapshot.asOf}，成交额取同日。</p>}
       <table className="flow-table"><thead><tr><th scope="col">排名</th><th scope="col">代码 / ETF 名称</th><th scope="col">资金净流入</th><th scope="col">同日成交额</th><th scope="col"><span className="sr-only">下载</span></th></tr></thead>
-        <tbody id="etf-ranking-rows">{snapshot.rows.slice(0,expanded?snapshot.rows.length:5).map(row=><tr key={row.code}><td className="flow-rank">{String(row.rank).padStart(2,"0")}</td>
+        <tbody id="etf-ranking-rows">{snapshot.rows.map(row=><tr key={row.code}><td className="flow-rank">{String(row.rank).padStart(2,"0")}</td>
           <td className="flow-name"><a href={`https://fund.stockstar.com/funds/${row.code}.shtml`} target="_blank" rel="noreferrer" title={row.fullName}>{row.name}</a><span>{row.code}</span></td>
           <td className="flow-amount flow-inflow"><small>净流入</small><strong>+{number(row.netInflowYi)}</strong><i style={{width:`${row.netInflowYi/snapshot.rows[0].netInflowYi*100}%`}}/></td>
           <td className="flow-amount"><small>成交额</small><strong>{number(row.turnoverYi)}</strong></td>
           <td className="flow-download"><button className="data-export icon-only" title={`下载 ${row.code} 本期数据`} aria-label={`下载 ${row.name} 数据`} onClick={()=>saveCsv([snapshot],row)}><Download size={13}/></button></td></tr>)}</tbody></table>
-      <button className="flow-mobile-more" aria-expanded={expanded} aria-controls="etf-ranking-rows" onClick={()=>setExpanded(!expanded)}>{expanded?"收起至前 5 名":`展开全部 ${snapshot.rows.length} 只 ETF`}</button>
+      <button className="flow-mobile-more" aria-expanded={expanded} aria-controls="etf-ranking-rows" onClick={()=>setExpanded(!expanded)}>{expanded?"收起明细":`展开全部 ${snapshot.rows.length} 只 ETF`}</button>
       <details className="compact-note flow-provenance"><summary>数据口径与核验</summary><p className="fine">净流入：<a href={snapshot.sourceUrl} target="_blank" rel="noreferrer">{snapshot.source}</a>；同日成交额：腾讯财经日线。净流入采用数据源申赎估算原值，与二级市场主力资金流向、成交额分开统计。核验：{new Date(snapshot.generatedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})}（北京时间）。申赎统计通常晚于收盘行情，未发布或未通过核验时保留最近合格榜单。历史从首次成功采集起累计，最多保留 300 期。</p></details>
-    </>:<p className="empty">{loading?"正在读取已核验 ETF 榜单…":"ETF 榜单暂缺，请稍后刷新"}</p>}
+    </>:<p className="empty">{loading?"正在读取已核验 ETF 榜单…":date?`所选 ${date} 暂无已核验榜单，不使用未来数据。`:"ETF 榜单暂缺，请稍后刷新"}</p>}
     {error&&<p className="fine" role="status">{error}{snapshot?"；保留上次核验结果。":"。"}</p>}
   </section>;
 }

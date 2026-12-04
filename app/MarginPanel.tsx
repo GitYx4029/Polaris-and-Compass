@@ -2,20 +2,23 @@
 import {createContext,useContext,useEffect,useMemo,useState,type CSSProperties,type ReactNode} from "react";
 import {dataUrls} from "@/lib/dataDelivery";
 import {Download,RefreshCw} from "lucide-react";
+import {asOfIndex} from '@/lib/observation';
+import {useObservation} from './ObservationContext';
 import {validateMargin,marginSeries,marginLadder,ladderLabels,marginSources,marginResearch,
   type MarginSnapshot,type MarginPoint,type LadderKey} from "@/lib/margin";
 
 type State={snapshot:MarginSnapshot|null;points:MarginPoint[];index:number;pick:(i:number)=>void;
   loading:boolean;error:string;refresh:()=>void;marketDate?:string;ladderKey:LadderKey;setLadderKey:(key:LadderKey)=>void};
 const Context=createContext<State|null>(null);
-const useMargin=()=>{const state=useContext(Context);if(!state)throw Error("融资数据上下文缺失");return state;};
+export const useMargin=()=>{const state=useContext(Context);if(!state)throw Error("融资数据上下文缺失");return state;};
 const numeric=(value:number,digits=2)=>value.toLocaleString("zh-CN",{minimumFractionDigits:digits,maximumFractionDigits:digits});
 const yi=(value:number)=>numeric(value/1e8),wan=(value:number)=>numeric(value/1e12,4);
 const signed=(value:number,digits=2)=>`${value>0?"+":""}${numeric(value,digits)}`;
 
 export function MarginProvider({children,marketDate}:{children:ReactNode;marketDate?:string}){
+  const {date,selectDate}=useObservation();
   const [snapshot,setSnapshot]=useState<MarginSnapshot|null>(null),[loading,setLoading]=useState(true);
-  const [error,setError]=useState(""),[revision,setRevision]=useState(0),[picked,setPicked]=useState<string|null>(null);
+  const [error,setError]=useState(""),[revision,setRevision]=useState(0);
   const [ladderKey,setLadderKey]=useState<LadderKey>("intensity20");
   useEffect(()=>{
     const controller=new AbortController();let alive=true;
@@ -39,8 +42,8 @@ export function MarginProvider({children,marketDate}:{children:ReactNode;marketD
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[revision]);
   const points=useMemo(()=>snapshot?marginSeries(snapshot.history):[],[snapshot]);
-  const selected=picked?points.findIndex(p=>p.date===picked):-1,index=selected>=0?selected:Math.max(0,points.length-1);
-  return <Context.Provider value={{snapshot,points,index,pick:i=>setPicked(points[i]?.date??null),loading,error,refresh:()=>setRevision(r=>r+1),marketDate,ladderKey,setLadderKey}}>{children}</Context.Provider>;
+  const index=asOfIndex(points,date);
+  return <Context.Provider value={{snapshot,points,index,pick:i=>selectDate(points[i]?.date??null),loading,error,refresh:()=>setRevision(r=>r+1),marketDate,ladderKey,setLadderKey}}>{children}</Context.Provider>;
 }
 
 type DownloadMetric="all"|"balance"|"net"|"intensity"|"growth20";
@@ -73,7 +76,7 @@ function LadderBadge({metric}:{metric:LadderKey}){
   return ladder?<a className="metric-mark neutral" href="#margin-reference" onClick={()=>setLadderKey(metric)}>{ladderLabels[metric][ladder.band]}</a>:<span className="margin-muted">历史样本待积累</span>;
 }
 export function MarginOverview(){
-  const {points,loading,error}=useMargin(),p=points.at(-1);
+  const {points,index,loading,error}=useMargin(),p=points[index];
   return <article className="metric margin-overview"><div className="metric-title">融资净买入<MarginDownload metric="net" compact/></div>
     <div className="big">{p?signed(p.net/1e8):"—"}<span>亿元</span></div>
     <p className="overview-note">{p?`融资统计 ${p.date} · ${p.streak===0?"当日净额为零":`连续 ${Math.abs(p.streak)} 日${p.streak>0?"净买入":"净偿还"}`}`:loading?"正在读取融资数据…":"暂无已核验数据"}</p>
@@ -84,6 +87,13 @@ export function MarginOverview(){
 export function MarginTrendPanel(){
   const {points,index}=useMargin();
   return <section id="margin-trends" className="margin-trend-panel"><div className="panel-header"><div><h3>融资规模与净买入</h3><p className="fine">融资统计 {points[index]?.date??"等待数据"} · 单位：亿元</p></div><MarginDownload/></div><MarginCharts/>{!points.length&&<p className="empty">正在读取已核验融资历史…</p>}</section>;
+}
+export function MarginStageSummary(){
+  const {points,index}=useMargin();
+  return <section className="panel finance-stage-summary"><div className="panel-header"><div><h3>融资阶梯 · 当前历史位置</h3><p className="fine">截至 {points[index]?.date??'等待数据'} · 仅使用观察日前的有效历史</p></div><a href="#margin-reference">完整阶梯与研究依据</a></div>{(['balance','intensity20','growth20'] as const).map(key=>{
+    const ladder=marginLadder(points,index,key),label={balance:'融资规模',intensity20:'融资参与 · 20日平滑',growth20:'20日增速'}[key];
+    return <div className="finance-stage-row" key={key}><div><strong>{label}</strong><MarginDownload metric={key==='balance'?'balance':key==='intensity20'?'intensity':'growth20'} compact/></div>{ladder?<><div className="finance-stage-track">{ladderLabels[key].map((l,i)=><span key={l} className={ladder.band===i?'is-current':''}>{l}</span>)}</div><p className="fine">当前 {key==='balance'?`${wan(ladder.value)} 万亿元`:`${numeric(ladder.value)}%`} · {ladderLabels[key][ladder.band]}</p></>:<p className="fine">所选日前有效历史不足252日，暂不分档。</p>}</div>;
+  })}</section>;
 }
 function MarginCharts(){
   const {points,index,pick}=useMargin(),[chart,setChart]=useState("balance"),[full,setFull]=useState(false),[hover,setHover]=useState<number|null>(null);
@@ -106,14 +116,14 @@ function MarginCharts(){
         </svg><div className="chart-axis"><span>{shown[0].date.slice(5)}</span><span>{shown.at(-1)!.date.slice(5)}</span></div>
       </div>;
     })}</div>
-    <label className="chart-scrubber"><span>拖动核对交易日</span><input type="range" min={from} max={points.length-1} step={1} value={index} style={{"--scrub-progress":`${(index-from)/(points.length-1-from)*100}%`} as CSSProperties} onChange={e=>{setHover(null);pick(Number(e.currentTarget.value));}} aria-label="选择融资与杠杆交易日"/><strong>{points[index].date}</strong></label>
+    <label className="chart-scrubber"><span>拖动核对交易日</span><input type="range" min={from} max={points.length-1} step={1} value={Math.max(from,index)} style={{"--scrub-progress":`${Math.max(0,index-from)/Math.max(1,points.length-1-from)*100}%`} as CSSProperties} onChange={e=>{setHover(null);pick(Number(e.currentTarget.value));}} aria-label="选择融资与杠杆交易日"/><strong>{points[index]?.date??"无历史记录"}</strong></label>
     <p className="chart-readout">{hover!==null&&`${focus.date} · `}融资余额 <b>{yi(focus.balance)} 亿元</b> · 净买入 <b>{signed(focus.net/1e8)} 亿元</b> · 20 日净买入 <b>{focus.net20===undefined?"—":signed(focus.net20/1e8)} 亿元</b></p>
     {index<from&&<p className="fine">所选日期早于图表最近 120 日范围；卡片、数值和阶梯已同步至 {focus.date}。</p>}
   </div>;
 }
 export default function MarginPanel(){
   const {snapshot,points,index,loading,error,refresh,marketDate,setLadderKey}=useMargin(),p=points[index];
-  return <details className="panel margin-panel compact-fold" id="margin"><summary><strong>融资明细</strong><span>余额、参与强度与增速</span></summary><div className="fold-content"><div className="panel-header"><div><p className="eyebrow">MARGIN FINANCING / 杠杆资金</p><h3>融资与杠杆</h3><p className="margin-subtitle">规模、增减、参与强度 · 沪深汇总，含 ETF 等融资标的</p></div>
+  return <section className="panel margin-panel" id="margin"><div className="fold-content"><div className="panel-header"><div><p className="eyebrow">MARGIN FINANCING / 杠杆资金</p><h3>融资与杠杆</h3><p className="margin-subtitle">规模、增减、参与强度 · 沪深汇总，含 ETF 等融资标的</p></div>
     <div className="flow-actions"><MarginDownload/><button className="data-export icon-only" onClick={refresh} disabled={loading} aria-label="刷新融资数据"><RefreshCw size={14} className={loading?"spinning":""}/></button></div></div>
     {p&&snapshot?<><div className="margin-session"><strong>融资统计 · {p.date}</strong><span>最新完整数据 {snapshot.asOf} · {points.length} 个交易日历史</span></div>
       {snapshot.collection?.state==="pending"&&<p className="fine margin-date-note" role="status">数据源暂时不可达，自动补采中；当前保留 {snapshot.asOf} 已核验数据。最近尝试：{new Date(snapshot.collection.checkedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})}（北京时间）。</p>}
@@ -129,7 +139,7 @@ export default function MarginPanel(){
       <details className="margin-audit"><summary>来源与核验 · {new Date(snapshot.generatedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})}（北京时间）</summary><p>余额与买入、偿还历史：<a href={marginSources.em} target="_blank" rel="noreferrer">东方财富交易所汇总记录</a>；<a href={marginSources.sh} target="_blank" rel="noreferrer">上交所</a>核验 {snapshot.checks.officialSh} 日的余额、买入和两融合计，<a href={marginSources.sz} target="_blank" rel="noreferrer">深交所</a>核验日 {snapshot.checks.officialSzDates.join("、")}{snapshot.checks.backupSz&&<>；<a href={marginSources.backup} target="_blank" rel="noreferrer">益盟备用核验</a> {snapshot.checks.backupSz.dates.join("、")}（深市单独统计；按 0.01 亿元公布精度核对余额、买入、融券及两融合计，官方历史锚点 {snapshot.checks.backupSz.anchorDate}；不替换东方财富元级原值）</>}；同日股票行情：<a href={marginSources.tencent} target="_blank" rel="noreferrer">腾讯财经</a>。源最新日期：沪 {snapshot.sourceDates.sh}、深 {snapshot.sourceDates.sz}。采集 {snapshot.checks.requests} 次请求／{snapshot.checks.seconds.toFixed(2)} 秒；独立脚本，无大模型参与。</p>{(p.sh.repayInferred||p.sz.repayInferred)&&<p>所选日使用交易所备用模式，偿还额由前日余额、买入和当日余额推算，净买入反映负债变化。深市按官方公布精度；CSV 保留沪市偿还原值及推算标记，供核对差异。</p>}</details>
     </>:<p className="empty">{loading?"正在读取已核验融资历史…":"暂无通过校验的融资数据"}</p>}
     {error&&<p className="fine" role="status">{error}</p>}
-  </div></details>;
+  </div></section>;
 }
 
 const explanations:Record<LadderKey,string[]>={

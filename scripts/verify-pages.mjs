@@ -23,6 +23,8 @@ for(let attempt=1;attempt<=attempts;attempt++){
     assert.equal(version.commit,expected,'Pages is still serving a different source version');
     const html=await (await read('./')).text();
     assert(html.includes('大A观测助手'),'Unexpected website title');
+    for(const view of ['today','market','etf','finance','resources'])assert(html.includes(`id="tab-${view}"`),`Missing workspace tab: ${view}`);
+    assert(html.includes('id="overview-trend"'),'Overview linked chart is missing');
     const footer=html.match(/<section\b[^>]*id="quote-library"[^>]*>[\s\S]*?<\/section>/)?.[0];
     assert(footer?.includes('投资观点库下载'),'Updated quote library button is missing');
     assert.equal((footer.match(/<button\b/g)??[]).length,1,'Quote footer must contain one download button');
