@@ -4,6 +4,7 @@ import {asOfIndex,strictSum,stageValues,stageWindows} from '../lib/observation.t
 import {calendarMonthsBefore,selectChartRange,chartPeriods} from '../lib/chartRange.ts';
 import {basketRange} from '../lib/etfBasket.ts';
 import {turnoverComparison,seriesPath,axisBounds} from '../lib/chartSeries.ts';
+import {dailyBasketRows,recentPage} from '../lib/etfPresentation.ts';
 
 const dates=Array.from({length:281},(_,i)=>{const d=new Date('2025-11-01T00:00:00Z');d.setUTCDate(d.getUTCDate()+i);return d.toISOString().slice(0,10);}).filter(d=>![0,6].includes(new Date(d).getUTCDay()));
 const rows=dates.map((date,i)=>({date,value:i+1,category:i%2?0:-10}));
@@ -91,4 +92,23 @@ test('stock and flow axes keep independent ranges and a meaningful zero for sign
   assert(balance.min>24000&&balance.max>26000);assert(flow.min< -300&&flow.max>100);
   assert.deepEqual(axisBounds([0,0]),{min:0,max:1});
   assert.deepEqual(axisBounds([null,NaN]),{min:0,max:1});
+});
+
+test('daily table pages retain the full interval cumulative basis and preserve missing values',()=>{
+  const input=[{date:'2026-11-02',net:2,scale:100},{date:'2026-11-03',net:0,scale:101},{date:'2026-11-04',net:-1,scale:null},{date:'2026-11-05',net:null,scale:103},{date:'2026-11-06',net:4,scale:104}];
+  const copy=JSON.stringify(input),rows=dailyBasketRows(input);
+  assert.deepEqual(rows.map(p=>p.cumulative),[2,2,1,null,null]);
+  assert.deepEqual(recentPage(rows,0,2).rows.map(p=>p.date),['2026-11-05','2026-11-06']);
+  assert.deepEqual(recentPage(rows,1,2).rows.map(p=>p.cumulative),[2,1]);
+  assert.equal(recentPage(rows,0,2).rows[0].net,null);
+  assert.equal(recentPage(rows,1,2).rows[0].net,0);
+  assert.equal(JSON.stringify(input),copy);
+});
+test('table pagination neither drops nor duplicates records and handles shorter or empty ranges',()=>{
+  const input=Array.from({length:23},(_,i)=>({date:String(i)}));
+  const pages=Array.from({length:3},(_,i)=>recentPage(input,i,10));
+  assert.deepEqual(pages.reverse().flatMap(p=>p.rows),input);
+  assert.equal(recentPage(input,20,10).page,2);
+  assert.deepEqual(recentPage([],2,10).rows,[]);
+  assert.equal(recentPage(input.slice(0,3),2,10).page,0);
 });

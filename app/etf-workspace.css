@@ -1,0 +1,121 @@
+.dashboard-layout .etf-workspace { padding-top: 14px; }
+.dashboard-layout .etf-workspace > .panel-header { margin-bottom: 8px; }
+.dashboard-layout .etf-workspace .flow-date { margin-bottom: 10px; }
+.dashboard-layout .etf-scope-toolbar { display: flex; align-items: center; gap: 14px; margin: 10px 0 14px; }
+.dashboard-layout .etf-scope-toolbar .basket-select { flex-direction: column; align-items: start; gap: 4px; color: var(--view-muted); }
+.dashboard-layout .etf-key-metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); flex: 1; min-width: 0; border-left: 1px solid var(--view-border); }
+.dashboard-layout .etf-key-metrics > div { min-width: 0; padding: 2px 16px; }
+.dashboard-layout .etf-key-metrics > div > span { display: flex; align-items: center; justify-content: space-between; gap: 3px; color: var(--view-muted); font-size: 14px; }
+.dashboard-layout .etf-key-metrics button { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 26px; border: 0; border-radius: 4px; background: transparent; color: var(--view-muted); }
+.dashboard-layout .etf-key-metrics strong { display: block; margin-top: 3px; font-size: clamp(20px,2.2vw,28px); color: var(--flow-color,var(--view-ink)); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dashboard-layout .etf-key-metrics strong small { margin-left: 5px; font-size: 12px; font-weight: 400; color: var(--view-muted); }
+.dashboard-layout .etf-view-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; padding: 4px; margin: 10px 0 12px; background: var(--view-canvas); border: 1px solid var(--view-border); border-radius: 9px; scroll-margin-top: 100px; }
+.dashboard-layout .etf-view-tabs > button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--view-muted); font-size: 15px; cursor: pointer; }
+.dashboard-layout .etf-view-tabs > button[aria-selected=true] { border-color: #a5a3dc; background: #504b70; color: #fff; font-weight: 700; }
+.dashboard-layout .etf-chart-heading,.dashboard-layout .etf-chart-actions,.dashboard-layout .etf-table-heading,.dashboard-layout .etf-table-page { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; margin: 8px 0; }
+.dashboard-layout .etf-hover-hint { font-size: 12px; color: var(--view-muted); opacity: .75; }
+.dashboard-layout .etf-chart-workspace > .chart-focus-readout { min-height: 58px; margin: 8px 0; background: var(--view-canvas); border-color: var(--view-border); box-shadow: none; }
+.dashboard-layout .etf-chart-workspace .chart-focus-readout > small { font-size: 12px; color: var(--view-muted); margin-left: auto; }
+.dashboard-layout .etf-day-step { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.dashboard-layout .etf-day-step > span { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; color: var(--view-ink); font-variant-numeric: tabular-nums; }
+.dashboard-layout .etf-day-step > button,.dashboard-layout .etf-table-page button { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; min-width: 36px; border: 1px solid var(--view-border); border-radius: 6px; background: var(--view-canvas); color: var(--view-ink); padding: 5px 9px; font-size: 14px; }
+.dashboard-layout .etf-chart-actions > .flow-actions { width: auto; }
+.dashboard-layout .etf-chart-actions .etf-apply-date { background: #504b70; border-color: #a5a3dc; color: white; font-weight: 650; }
+.dashboard-layout .etf-quiet-scrubber { margin: 4px 2px; gap: 2px 8px; }
+.dashboard-layout .etf-quiet-scrubber > span,.dashboard-layout .etf-quiet-scrubber > strong { font-size: 12px; color: var(--view-muted); }
+.dashboard-layout .etf-quiet-scrubber input::-webkit-slider-runnable-track { height: 9px; border: 1px solid #78b9b5; background: transparent; box-shadow: none; }
+.dashboard-layout .etf-quiet-scrubber input::-moz-range-track { height: 9px; border: 1px solid #78b9b5; background: transparent; box-shadow: none; }
+.dashboard-layout .etf-quiet-scrubber input::-webkit-slider-thumb { width: 18px; height: 18px; margin-top: -5px; border: 2px solid #8be2d0; background: var(--view-canvas); box-shadow: 0 0 0 2px var(--view-canvas); }
+.dashboard-layout .etf-quiet-scrubber input::-moz-range-thumb { width: 14px; height: 14px; border: 2px solid #8be2d0; background: var(--view-canvas); box-shadow: 0 0 0 2px var(--view-canvas); }
+.dashboard-layout .etf-next-views { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px 16px; border-top: 1px solid var(--view-border); margin-top: 8px; padding-top: 10px; }
+.dashboard-layout .etf-next-views button { background: transparent; color: var(--view-accent); border: 0; padding: 4px 0; font-size: 13px; text-decoration: underline; text-underline-offset: 4px; }
+.dashboard-layout .etf-workspace .basket-periods { margin-top: 0; }
+.dashboard-layout .etf-table-filters { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px 14px; margin: 12px 0; }
+.dashboard-layout .etf-table-filters label { display: grid; gap: 5px; font-size: 13px; color: var(--view-muted); }
+.dashboard-layout .etf-table-filters input,.dashboard-layout .etf-table-filters select { min-height: 36px; min-width: 0; max-width: 100%; padding: 6px 10px; font-size: 14px; border: 1px solid var(--view-border); border-radius: 6px; background: var(--view-canvas); color: var(--view-ink); }
+.dashboard-layout .etf-table-filters select { max-width: 160px; }
+.dashboard-layout .etf-table-filters > span { color: var(--view-muted); font-size: 13px; margin-left: auto; }
+.dashboard-layout .etf-table-scroll { width: 100%; max-height: 560px; overflow: auto; overscroll-behavior-inline: contain; border: 1px solid var(--view-border); border-radius: 8px; scrollbar-color: #727694 var(--view-canvas); }
+.dashboard-layout .etf-table-scroll table { min-width: 100%; border-collapse: separate; border-spacing: 0; font-size: 15px; font-variant-numeric: tabular-nums; }
+.dashboard-layout .etf-table-scroll th,.dashboard-layout .etf-table-scroll td { text-align: right; padding: 10px 14px; border-bottom: 1px solid var(--view-border); white-space: nowrap; color: var(--flow-color,var(--view-ink)); }
+.dashboard-layout .etf-table-scroll thead th { position: sticky; top: 0; z-index: 2; color: var(--view-muted); font-size: 13px; font-weight: 500; background: var(--view-canvas); }
+.dashboard-layout .etf-table-scroll th:first-child { position: sticky; left: 0; z-index: 1; text-align: left; background: var(--view-canvas); border-right: 1px solid var(--view-border); }
+.dashboard-layout .etf-table-scroll thead th:first-child { z-index: 3; }
+.dashboard-layout .etf-table-scroll th > small { display: block; font-size: 12px; font-weight: 400; opacity: .75; }
+.dashboard-layout .etf-name-button { display: grid; gap: 3px; text-align: left; border: 0; background: transparent; color: var(--view-ink); padding: 0; width: 175px; white-space: normal; }
+.dashboard-layout .etf-name-button b { font-size: 13px; font-weight: 500; color: var(--view-accent); }
+.dashboard-layout .etf-name-button span { font-size: 14px; font-weight: 600; line-height: 1.4; }
+.dashboard-layout .etf-name-button small { font-size: 12px; font-weight: 400; color: var(--view-muted); }
+.dashboard-layout .etf-table-scroll tbody tr:hover > * { background-color: var(--view-inner); }
+.dashboard-layout .etf-table-page { color: var(--view-muted); font-size: 13px; }
+.dashboard-layout .etf-table-page > div { display: flex; align-items: center; gap: 8px; }
+.dashboard-layout .etf-matrix-scroll th:first-child { min-width: 120px; }
+.dashboard-layout .etf-matrix-scroll td { min-width: 100px; padding: 0; background-color: color-mix(in srgb,var(--flow-color) calc(var(--cell-opacity)*100%),transparent); }
+.dashboard-layout .etf-matrix-scroll button { display: block; width: 100%; min-height: 46px; color: inherit; font: inherit; border: 0; background: transparent; padding: 8px 10px; text-align: right; }
+.dashboard-layout .etf-matrix-scroll th button { text-align: left; }
+.dashboard-layout .etf-cell-readout { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 14px; color: var(--view-ink); margin: 8px 0; }
+.dashboard-layout .etf-fund-dialog { width: min(620px,calc(100% - 24px)); max-height: 85dvh; border: 1px solid var(--view-border); border-radius: 12px; background: var(--view-canvas); color: var(--view-ink); padding: 0; }
+.dashboard-layout .etf-fund-dialog::backdrop { background: #030710b8; }
+.dashboard-layout .etf-fund-dialog-body { padding: 14px; }
+.dashboard-layout .etf-fund-dialog-body > header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 14px; }
+.dashboard-layout .etf-fund-dialog-body > header button { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 1px solid var(--view-border); border-radius: 6px; color: var(--view-ink); background: transparent; }
+.dashboard-layout .etf-fund-dialog .basket-fund-card { background: var(--view-inner); }
+.dashboard-layout .etf-workspace :is(button,input,select):focus-visible { outline: 2px solid var(--view-accent); outline-offset: 2px; }
+.dashboard-layout .etf-workspace button:disabled { opacity: .35; cursor: default; }
+.dashboard-layout .plot-surface { position: relative; }
+.dashboard-layout .plot-hover-card { position: absolute; z-index: 15; pointer-events: none; border: 1px solid #68758b; border-radius: 7px; background: #172131f5; color: #eef4fc; box-shadow: 0 8px 24px #0005; padding: 9px 11px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.dashboard-layout .plot-hover-card > strong { display: flex; justify-content: space-between; gap: 8px; padding-bottom: 5px; font-size: 13px; font-weight: 500; color: #cbd5e7; }
+.dashboard-layout .plot-hover-card > div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 4px 0; }
+.dashboard-layout .plot-hover-card span { display: flex; align-items: center; gap: 5px; }
+.dashboard-layout .plot-hover-card i { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.dashboard-layout .plot-hover-card b { font-size: 14px; white-space: nowrap; }
+.dashboard-layout .plot-hover-card small { font-size: 11px; font-weight: 400; color: #b6c2d3; }
+@media(max-width:650px){
+  .dashboard-layout .etf-scope-toolbar { flex-wrap: wrap; gap: 10px; }
+  .dashboard-layout .etf-scope-toolbar .basket-select { flex-direction: row; align-items: center; margin: 0; font-size: 13px; }
+  .dashboard-layout .etf-scope-toolbar .basket-select select { max-width: 145px; padding-block: 6px; }
+  .dashboard-layout .etf-key-metrics { flex-basis: 100%; border-left: 0; gap: 8px; }
+  .dashboard-layout .etf-key-metrics > div { padding: 2px 0; }
+  .dashboard-layout .etf-key-metrics > div > span { font-size: 12px; }
+  .dashboard-layout .etf-key-metrics strong { font-size: 19px; letter-spacing: -.03em; }
+  .dashboard-layout .etf-key-metrics strong small { display: block; margin: 3px 0 0; font-size: 11px; }
+  .dashboard-layout .etf-view-tabs > button { font-size: 14px; gap: 5px; }
+  .dashboard-layout .etf-chart-workspace > .chart-focus-readout { position: sticky; top: 84px; z-index: 12; gap: 5px 10px; padding: 8px; }
+  .dashboard-layout .etf-chart-workspace .chart-focus-readout b { font-size: 14px; }
+  .dashboard-layout .etf-chart-workspace .chart-focus-readout > small { margin-left: 0; }
+  .dashboard-layout .etf-chart-actions { gap: 8px; }
+  .dashboard-layout .etf-chart-actions > .flow-actions { width: 100%; }
+  .dashboard-layout .etf-chart-heading .segmented { gap: 4px; }
+  .dashboard-layout .etf-hover-hint { display: none; }
+  .dashboard-layout .etf-table-heading { align-items: stretch; }
+  .dashboard-layout .etf-table-heading .segmented { width: 100%; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; }
+  .dashboard-layout .etf-table-heading .segmented > button { padding-inline: 5px; font-size: 14px; }
+  .dashboard-layout .etf-table-heading > .data-export { margin-left: auto; }
+  .dashboard-layout .etf-table-filters { gap: 8px; }
+  .dashboard-layout .etf-table-filters > label { flex: 1; min-width: 0; }
+  .dashboard-layout .etf-table-filters > span { width: 100%; }
+  .dashboard-layout .etf-table-filters input { width: 100%; }
+  .dashboard-layout .etf-table-scroll { max-height: 500px; }
+  .dashboard-layout .etf-table-scroll th,.dashboard-layout .etf-table-scroll td { padding: 9px 10px; }
+  .dashboard-layout .etf-table-scroll td { font-size: 15px; }
+  .dashboard-layout .etf-name-button { width: 125px; }
+  .dashboard-layout .etf-matrix-scroll th:first-child { min-width: 100px; }
+  .dashboard-layout .etf-next-views { justify-content: flex-start; gap: 5px 12px; }
+}
+@media(hover:none),(pointer:coarse){.dashboard-layout .plot-hover-card { display: none; }}
+
+.dashboard-layout .etf-workspace > .flow-date { background: transparent; border: 0; padding: 2px 0; margin: 5px 0 8px; gap: 3px 10px; }
+.dashboard-layout .etf-download-menu { position: relative; }
+.dashboard-layout .etf-download-menu > summary { display: inline-flex; align-items: center; gap: 6px; list-style: none; min-height: 36px; border: 1px solid #7772a2; border-radius: 6px; padding: 7px 10px; background: #45415f; color: #fff; font-size: 14px; cursor: pointer; }
+.dashboard-layout .etf-download-menu > summary::-webkit-details-marker { display: none; }
+.dashboard-layout .etf-download-menu > div { position: absolute; top: calc(100% + 5px); right: 0; z-index: 30; display: grid; gap: 5px; padding: 7px; min-width: 160px; border: 1px solid var(--view-border); border-radius: 8px; background: var(--view-canvas); box-shadow: 0 8px 20px #0006; }
+.dashboard-layout .etf-download-menu > div button { justify-content: flex-start; }
+.dashboard-layout .etf-fund-dialog { position: fixed; inset: 0; margin: auto; }
+@media(max-width:650px){
+ .dashboard-layout .etf-workspace > .panel-header { gap: 8px; }
+ .dashboard-layout .etf-workspace > .panel-header h3 { font-size: 18px; }
+ .dashboard-layout .etf-workspace > .flow-date { font-size: 13px; }
+ .dashboard-layout .etf-key-metrics > div > span { white-space: nowrap; }
+ .dashboard-layout .etf-key-metrics > div > span > button { min-width: 16px; width: 16px; min-height: 24px; }
+ .dashboard-layout .etf-key-metrics > div > span > button svg { width: 12px; }
+}

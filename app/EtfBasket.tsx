@@ -1,89 +1,48 @@
 "use client";
-import {useCallback,useMemo,useState,type CSSProperties} from "react";
-import {Download,RefreshCw} from "lucide-react";
-import {downloadBasket as download} from "@/lib/basketCsv";
+import {useCallback,useEffect,useMemo,useState} from 'react';
+import {Download,RefreshCw,ChartNoAxesCombined,ChartBar,Table2} from 'lucide-react';
+import {downloadBasket as download} from '@/lib/basketCsv';
 import {useBasket} from './BasketData';
 import {useObservation} from './ObservationContext';
-import {asOfIndex} from '@/lib/observation';
+import {asOfIndex,stageValues} from '@/lib/observation';
 import {selectChartRange} from '@/lib/chartRange';
 import ChartRange,{RangeCoverage} from './ChartRange';
-import TimeSeriesPlot from './TimeSeriesPlot';
 import SectionInfo from './SectionInfo';
 import BasketComparisons,{BasketPeriods} from './BasketComparisons';
-import {basketSum,basketCumulative,basketAdjustment,basketAdjustments,type BasketSnapshot,type BasketPoint} from "@/lib/etfBasket";
-
-const number=(v:number,d=2)=>v.toLocaleString("zh-CN",{minimumFractionDigits:d,maximumFractionDigits:d});
-const amount=(v:number|null)=>v===null?"—":`${v>0?"+":""}${number(v/1e8)}`;
-const direction=(v:number|null)=>v===null?"missing":v>0?"positive":v<0?"negative":"neutral";
+import BasketChart from './BasketChart';
+import BasketTable,{type BasketTableMode} from './BasketTable';
+import {basketSum,basketAdjustments} from '@/lib/etfBasket';
+const number=(v:number,d=2)=>v.toLocaleString('zh-CN',{minimumFractionDigits:d,maximumFractionDigits:d});
+const amount=(v:number|null)=>v===null?'—':`${v>0?'+':''}${number(v/1e8)}`;
 export default function EtfBasket({active=true}:{active?:boolean}){
-  const {data,error,loading,refresh,group,setGroup,points:all,focus:globalFocus}=useBasket();
-  const {date,selectDate}=useObservation();
-  const [window,setWindow]=useState("1y"),[start,setStart]=useState(""),[end,setEnd]=useState("");
-  const [hover,setHover]=useState<number|null>(null),[expanded,setExpanded]=useState(false);
-  const [detailGroup,setDetailGroup]=useState<string|null>("沪深300");
-  const setPick=(value:string|null)=>{if(value)selectDate(value);};
-  const openCategory=useCallback((name:string)=>{setExpanded(true);setDetailGroup(name);requestAnimationFrame(()=>document.getElementById("basket-details")?.scrollIntoView({block:"start",behavior:"smooth"}));},[]);
-  const selection=useMemo(()=>selectChartRange(all,window,window==="custom"?start:undefined,window==="custom"?end:undefined),[all,window,start,end]),shown=selection.points;
-  const cumulative=useMemo(()=>basketCumulative(shown),[shown]);
-  const index=shown.findIndex(p=>p.date===globalFocus?.date),focus=globalFocus,latest=globalFocus;
-  const chartFocus=shown[hover??index];
-  const through=all.slice(0,asOfIndex(all,date)+1);
-  const rangeNet=basketSum(shown),completeCount=shown.filter(p=>p.net!==null).length;
-
-  if(!data)return <section id="etf-basket" className="panel basket-panel"><div className="panel-header"><div><p className="eyebrow">BROAD ETF OBSERVATORY</p><h3>汇金相关宽基 ETF 观察</h3></div><button className="data-export" onClick={()=>void refresh()} disabled={loading}><RefreshCw size={15}/>重新读取</button></div><p className="empty" role="status">{loading?"正在读取已核验的观察篮子历史…":"数据尚未齐备，请稍后重试。"}</p>{error&&<p className="fine">{error}</p>}</section>;
-  const funds=data.funds.map((f,i)=>({f,i})).filter(({f})=>group==="all"||f.group===group);
-  const focusedRow=focus?data.rows.find(r=>r[0]===focus.date):undefined;
-  const focusedPrevious=focus?data.rows[data.rows.findIndex(r=>r[0]===focus.date)-1]:undefined;
-  const groups=Object.entries(focus?.groups??{}).sort((a,b)=>Math.abs(b[1]??0)-Math.abs(a[1]??0));
-  const fundGroups=[...new Set(funds.map(({f})=>f.category))].map(name=>({name,items:funds.filter(({f})=>f.category===name),net:focus?.groups[name]??null}));
-  return <section id="etf-basket" className="panel basket-panel">
-    <div className="panel-header"><div><p className="eyebrow">BROAD ETF OBSERVATORY</p><h3>汇金相关宽基 ETF 观察</h3><p className="flow-subtitle">全市场净申赎估算</p></div><div className="flow-actions"><SectionInfo label="宽基ETF观察"><p>公开持仓关联标的与扩展观察池 · 全市场净申赎估算；不能据此断定国家队当天买卖。</p><p>区间累计随图表窗口变化，近20日累计始终使用最近20个完整交易日。已核实折算按公告比例调整前日基准；历史按当前观察池回溯，尚未成立或上市的产品不计，首个份额记录只作基准。</p><p>每日净申赎与区间累计共用日期、各用独立纵轴。篮子基金总规模为全部投资者持有的基金总规模，非汇金持仓，点击下方总规模入口可查看同步曲线。</p><details><summary>来源、观察池与核验记录</summary><p>份额：<a href={data.sources.sh} target="_blank" rel="noreferrer">上交所</a>／<a href={data.sources.sz} target="_blank" rel="noreferrer">深交所</a>；单位净值：<a href={data.sources.nav} target="_blank" rel="noreferrer">东方财富／天天基金</a>，并与新浪历史单位净值交叉核对。计算使用份额原值和同日单位净值，缺失不填零、不以前日净值代替。</p><p>观察池 {data.poolVersion}；参考<a href={data.referenceUrl} target="_blank" rel="noreferrer">宽基ETF观察名单</a>，基础23只与扩展11只分别统计。已附持仓原文的记录仅证明披露基准日的持仓，不代表当前仍持有；其余名单不冒称已核实。</p><p>{data.checks.historyMode==="archive-crosschecked"?"早期份额使用注明出处的归档，经交易所样本核对；近期重新采集交易所原始值，早期缺口独立补录，未齐日期留空。":"历史与近期份额采用交易所原始记录。"}核验 {new Date(data.generatedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})}（北京时间）；{data.checks.requests} 次请求／{number(data.checks.seconds)} 秒。采集独立定时执行，无大模型参与。</p><details className="basket-corrections"><summary>数据校验记录 · 份额折算与净值更正</summary><p>这些记录用于排除份额折算造成的虚假资金变化，并保留历史净值的核对依据；计算已应用相应调整。</p><ul>{basketAdjustments.map(c=><li key={c.code+c.date}><div><strong>{c.code}</strong><span>{c.date}</span></div><span>份额折算系数 <b>{c.factor}</b></span><a href={c.sourceUrl} target="_blank" rel="noreferrer">官方结果公告 ↗</a></li>)}{data.checks.navCorrections?.map(c=><li key={c.code+c.date}><div><strong>{c.code}</strong><span>{c.date}</span></div><span>历史单位净值 <b>{c.value} 元</b></span><a href={c.sourceUrl} target="_blank" rel="noreferrer">基金公司公告 ↗</a></li>)}</ul></details></details></SectionInfo><a className="data-export" href="#guide-etf-basket">解读参考</a><button className="data-export" onClick={()=>download(data,shown,undefined,group)} disabled={!shown.length}><Download size={14}/>下载当前区间</button><button className="data-export" onClick={()=>download(data,all,undefined,group)}><Download size={14}/>全部历史</button><button className="data-export icon-only" aria-label="刷新观察篮子数据" onClick={()=>void refresh()} disabled={loading}><RefreshCw size={15}/></button></div></div>
-    <div className="flow-date"><strong>统计交易日 · {focus?.date??"所选日前暂无记录"}</strong><span>观察 {data.funds.length} 只 · 所选组最新日齐备 {latest?.valid}/{latest?.expected}</span></div>
+ const {data,error,loading,refresh,group,setGroup,points:all,focus}=useBasket();
+ const {date}=useObservation();
+ const [window,setWindow]=useState('1y'),[start,setStart]=useState(''),[end,setEnd]=useState('');
+ const [view,setView]=useState<'trend'|'comparison'|'table'>('trend'),[chartMode,setChartMode]=useState<'flow'|'scale'>('flow'),[tableMode,setTableMode]=useState<BasketTableMode>('funds'),[category,setCategory]=useState('全部指数');
+ useEffect(()=>{const reveal=(id:string)=>{if(id==='basket-comparison'||id==='basket-periods')setView('comparison');else if(['basket-table','basket-matrix','basket-details'].includes(id)){setView('table');setTableMode(id==='basket-matrix'?'matrix':'funds');setCategory('全部指数');}else if(id==='basket-scale'){setView('trend');setChartMode('scale');}else if(id==='etf-basket'||id==='basket-trend'){setView('trend');setChartMode('flow');}};reveal(location.hash.slice(1));const handler=(e:Event)=>reveal((e as CustomEvent<string>).detail);document.addEventListener('polaris:reveal',handler);return()=>document.removeEventListener('polaris:reveal',handler);},[]);
+ const before=useMemo(()=>all.slice(0,asOfIndex(all,date)+1),[all,date]);
+ const selection=useMemo(()=>selectChartRange(before,window,window==='custom'?start:undefined,window==='custom'?end:undefined),[before,window,start,end]),shown=selection.points;
+ const stages=useMemo(()=>stageValues(before,focus?.date,p=>p.net),[before,focus]);
+ const rangeNet=useMemo(()=>basketSum(shown),[shown]),completeCount=shown.filter(p=>p.net!==null).length;
+ const openCategory=useCallback((name:string)=>{setCategory(name);setTableMode('funds');setView('table');requestAnimationFrame(()=>document.getElementById('basket-view-tabs')?.scrollIntoView({block:'start',behavior:'smooth'}));},[]);
+ if(!data)return <section id="etf-basket" className="panel basket-panel"><div className="panel-header"><h3>汇金相关宽基 ETF 观察</h3><button className="data-export" onClick={()=>void refresh()} disabled={loading}><RefreshCw size={15}/>重新读取</button></div><p className="empty" role="status">{loading?'正在读取已核验的观察篮子历史…':'数据尚未齐备，请稍后重试。'}</p>{error&&<p className="fine">{error}</p>}</section>;
+ return <section id="etf-basket" className="panel basket-panel etf-workspace" aria-hidden={!active}>
+    <div className="panel-header"><div><p className="eyebrow">BROAD ETF OBSERVATORY</p><h3>汇金相关宽基 ETF 观察</h3><p className="flow-subtitle">全市场净申赎估算</p></div><div className="flow-actions"><SectionInfo label="宽基ETF观察"><p><a href="#guide-etf-basket">查看指标解读参考</a></p><p>公开持仓关联标的与扩展观察池 · 全市场净申赎估算；不能据此断定国家队当天买卖。</p><p>区间累计随图表窗口变化，近20日累计始终使用最近20个完整交易日。已核实折算按公告比例调整前日基准；历史按当前观察池回溯，尚未成立或上市的产品不计，首个份额记录只作基准。</p><p>每日净申赎与区间累计共用日期、各用独立纵轴。篮子基金总规模为全部投资者持有的基金总规模，非汇金持仓，切换“基金总规模”可查看同步曲线。</p><details><summary>来源、观察池与核验记录</summary><p>份额：<a href={data.sources.sh} target="_blank" rel="noreferrer">上交所</a>／<a href={data.sources.sz} target="_blank" rel="noreferrer">深交所</a>；单位净值：<a href={data.sources.nav} target="_blank" rel="noreferrer">东方财富／天天基金</a>，并与新浪历史单位净值交叉核对。计算使用份额原值和同日单位净值，缺失不填零、不以前日净值代替。</p><p>观察池 {data.poolVersion}；参考<a href={data.referenceUrl} target="_blank" rel="noreferrer">宽基ETF观察名单</a>，基础23只与扩展11只分别统计。已附持仓原文的记录仅证明披露基准日的持仓，不代表当前仍持有；其余名单不冒称已核实。</p><p>{data.checks.historyMode==="archive-crosschecked"?"早期份额使用注明出处的归档，经交易所样本核对；近期重新采集交易所原始值，早期缺口独立补录，未齐日期留空。":"历史与近期份额采用交易所原始记录。"}核验 {new Date(data.generatedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})}（北京时间）；{data.checks.requests} 次请求／{number(data.checks.seconds)} 秒。采集独立定时执行，无大模型参与。</p><details className="basket-corrections"><summary>数据校验记录 · 份额折算与净值更正</summary><p>这些记录用于排除份额折算造成的虚假资金变化，并保留历史净值的核对依据；计算已应用相应调整。</p><ul>{basketAdjustments.map(c=><li key={c.code+c.date}><div><strong>{c.code}</strong><span>{c.date}</span></div><span>份额折算系数 <b>{c.factor}</b></span><a href={c.sourceUrl} target="_blank" rel="noreferrer">官方结果公告 ↗</a></li>)}{data.checks.navCorrections?.map(c=><li key={c.code+c.date}><div><strong>{c.code}</strong><span>{c.date}</span></div><span>历史单位净值 <b>{c.value} 元</b></span><a href={c.sourceUrl} target="_blank" rel="noreferrer">基金公司公告 ↗</a></li>)}</ul></details></details></SectionInfo><details className="etf-download-menu"><summary><Download size={14}/>下载数据</summary><div><button className="data-export" onClick={()=>download(data,shown,undefined,group)} disabled={!shown.length}><Download size={14}/>下载当前区间</button><button className="data-export" onClick={()=>download(data,all,undefined,group)}><Download size={14}/>全部历史</button></div></details><button className="data-export icon-only" aria-label="刷新观察篮子数据" onClick={()=>void refresh()} disabled={loading}><RefreshCw size={15}/></button></div></div>
+    <div className="flow-date"><strong>统计交易日 · {focus?.date??"所选日前暂无记录"}</strong><span>观察 {data.funds.length} 只 · 所选组有效 {focus?.valid}/{focus?.expected}</span></div>
     {data.pending&&<p className="fine" role="status">部分来源待补采；保留上次完整数据。最近尝试 {new Date(data.pending.checkedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})}（北京时间）。</p>}
 
     {date&&focus&&date!==focus.date&&<p className="fine">所选 {date} 尚无完整记录；以下统计明确截至 {focus.date}，未混入后续日期。</p>}
-    <BasketPeriods id="basket-periods"/>
-    <div className="basket-toolbar"><ChartRange label="ETF篮子时间尺度" value={window} onChange={key=>{setWindow(key);setHover(null);}}><button aria-pressed={window==="custom"} onClick={()=>{setWindow("custom");setStart(shown[0]?.date??all[0].date);setEnd(shown.at(-1)?.date??data.asOf);setHover(null);}}>自选</button></ChartRange></div>
-    {window==="custom"&&<div className="basket-custom"><label>开始日期<input type="date" aria-label="观察开始日期" min={all[0].date} max={end||data.asOf} value={start} onChange={e=>{setStart(e.target.value);setPick(null);setHover(null);}}/></label><label>结束日期<input type="date" aria-label="观察结束日期" min={start||all[0].date} max={data.asOf} value={end} onChange={e=>{setEnd(e.target.value);setPick(null);setHover(null);}}/></label></div>}
-    <RangeCoverage selection={selection}/>
-    <div className="basket-range-meta"><span>区间累计 {amount(rangeNet)} 亿元 · 日均 {amount(rangeNet===null?null:rangeNet/shown.length)} 亿元</span></div>
-    {completeCount<shown.length&&<p className="fine" role="status">该区间完整 {completeCount}/{shown.length} 日；缺失处留空，完整区间累计与日均暂不计算。</p>}
-    <div className="basket-combined-view">
-    <div className="chart-focus-readout" role="status">{chartFocus?<><strong>{chartFocus.date}</strong><span>每日净申赎 <b>{amount(chartFocus.net)} 亿元</b></span><span>区间累计 <b>{amount(cumulative[hover??index]??null)} 亿元</b></span><span>基金总规模 <b>{chartFocus.scale==null?"—":number(chartFocus.scale/1e8)} 亿元</b></span><span>有效 <b>{chartFocus.valid}/{chartFocus.expected}</b> 只</span></>:<span>{focus?`所选 ${focus.date} 不在当前区间`:'暂无可比记录'}</span>}</div>
-    <div className="combined-legend"><span><i/>区间累计</span><span className="bar-key"><i/>每日净申赎</span></div>
-    <TimeSeriesPlot dates={shown.map(p=>p.date)} lines={[{key:'cumulative',label:'区间累计净申赎',color:'#87c6ee',values:cumulative.map(v=>v===null?null:v/1e8)}]} bars={{label:'每日净申赎',values:shown.map(p=>p.net===null?null:p.net/1e8)}} leftLabel="左轴：区间累计 · 亿元" rightLabel="右轴：每日净申赎 · 亿元" label="ETF每日净申赎与区间累计" active={hover??index} onHover={setHover} onSelect={i=>setPick(shown[i].date)}/>
-    {!!shown.length&&<label className="chart-scrubber basket-scrubber"><span>拖动核对交易日</span><input type="range" min={0} max={Math.max(0,shown.length-1)} step={1} value={Math.max(0,index)} onChange={e=>{setPick(shown[Number(e.target.value)].date);setHover(null);}} style={{"--scrub-progress":`${Math.max(0,index)/Math.max(1,shown.length-1)*100}%`} as CSSProperties} aria-label="选择ETF篮子交易日"/><strong>{focus?.date??"暂无记录"}</strong></label>}
-    </div>
-    <details className="compact-note basket-scale-view"><summary>篮子基金总规模</summary><div className="chart-focus-readout" role="status">{chartFocus?<><strong>{chartFocus.date}</strong><span>基金总规模 <b>{chartFocus.scale==null?"—":number(chartFocus.scale/1e8)} 亿元</b></span></>:<span>所选日不在当前区间</span>}</div><TimeSeriesPlot dates={shown.map(p=>p.date)} lines={[{key:'scale',label:'基金总规模',color:'#b8b4e8',values:shown.map(p=>p.scale===null?null:p.scale/1e8)}]} leftLabel="基金总规模 · 亿元" label="ETF篮子基金总规模趋势" includeZero={false} height={180} active={hover??index} onHover={setHover} onSelect={i=>setPick(shown[i].date)}/></details>
-    <BasketComparisons onCategory={openCategory}/>
-    <details className="basket-groups compact-note"><summary>按指数查看 · {focus?.date??"所选日前暂无记录"}</summary><p className="basket-detail-caption">所选观察组 · 当日净申赎估算，单位：亿元</p><div className="basket-group-grid">{groups.map(([name,v])=><div key={name} data-direction={direction(v)}><div><strong>{name}</strong><span>{funds.filter(({f})=>f.category===name).length} 只 ETF</span></div><b>{amount(v)}</b><i style={{width:`${v===null?0:Math.abs(v)/Math.max(1,...groups.map(g=>Math.abs(g[1]??0)))*100}%`}}/></div>)}</div></details>
-    <details id="basket-details" className="basket-details compact-note" open={expanded} onToggle={e=>setExpanded(e.currentTarget.open)}>
-      <summary>ETF 明细、持仓出处与逐只下载 · {focus?.date??"所选日前暂无记录"}</summary>
-      <p className="basket-detail-caption">按跟踪指数分组 · 点击指数展开基金；数据随上方交易日滑轨切换。</p>
-      <div className="basket-index-list">{fundGroups.map(({name,items,net})=><details className="basket-index" key={name} open={detailGroup===name} onToggle={e=>{const open=e.currentTarget.open;setDetailGroup(current=>open?name:current===name?null:current);}}>
-        <summary><span className="basket-index-title"><strong>{name}</strong><small>{items.length} 只 ETF</small></span><span className="basket-index-amount" data-direction={direction(net)}><small>当日净申赎 · 亿元</small><strong>{amount(net)}</strong></span><span className="basket-index-chevron" aria-hidden="true"/></summary>
-        <div className="basket-fund-list">{items.map(({f,i})=>{
-          const flow=focus?.flows[i]??null,rate=focus?.rates[i]??null,q=focusedRow?.[1][i]??null,prev=focusedPrevious?.[1][i]??null,nav=focusedRow?.[2][i]??null;
-          const adjustment=focus?basketAdjustment(f.code,focus.date):undefined;
-          return <article className="basket-fund-card" key={f.code}>
-            <header><div><span className="basket-code">{f.code}</span><strong>{f.name}</strong><small>{f.group==="core"?"基础观察":"扩展观察"}</small></div><button className="data-export icon-only" aria-label={`下载${f.name}所选区间历史`} onClick={()=>download(data,shown,f.code,group)} disabled={!shown.length}><Download size={16}/></button></header>
-            <dl className="basket-fund-metrics">
-              <div data-direction={direction(flow)}><dt>净申赎估算 <small>亿元</small></dt><dd>{amount(flow)}</dd></div>
-              <div data-direction={direction(rate)}><dt>份额净变化率 <small>%</small></dt><dd>{rate===null?"—":`${rate>0?"+":""}${number(rate)}`}</dd></div>
-              <div><dt>当日基金份额 <small>亿份</small></dt><dd>{q===null?"—":number(q/1e8,4)}</dd></div>
-              <div><dt>同日单位净值 <small>元</small></dt><dd>{nav===null?"—":number(nav,4)}</dd></div>
-            </dl>
-            <details className="basket-fund-source"><summary>持仓出处与份额口径<span>{f.evidence?.length?"已附披露原文":"持仓原文待核验"}</span></summary>
-              <p>原始份额变化：{q===null||prev===null?"—":number((q-prev)/1e8,4)} 亿份。{adjustment?`当日折算系数 ${adjustment.factor}；净申赎及变化率已按折算后的可比基准计算。`:"净申赎估算使用可比份额变化与同日单位净值。"}</p>
-              {f.evidence?.length?f.evidence.map((e,k)=><div className="basket-evidence" key={k}><span>{e.holder}</span><a href={e.url} target="_blank" rel="noreferrer">{e.asOf} 持仓披露 · {e.page??"查看原文"}</a><small>披露于 {e.publishedAt}；仅证明披露基准日持仓。</small></div>):<p>关联依据：参考观察名单，持仓原文待进一步核验。</p>}
-            </details>
-          </article>;
-        })}</div>
-      </details>)}</div>
-    </details>
 
-    {error&&<p className="fine" role="status">{error}；保留上次完整结果。</p>}
-  </section>;
+ <div className="etf-scope-toolbar"><label className="basket-select">观察池<select aria-label="选择ETF观察组" value={group} onChange={e=>setGroup(e.target.value as typeof group)}><option value="core">基础23只</option><option value="extended">扩展11只</option><option value="all">全部34只</option></select></label><div className="etf-key-metrics"><div><span>当日净申赎<button aria-label="下载当日ETF原始数据" onClick={()=>focus&&download(data,[focus],undefined,group)}><Download size={13}/></button></span><strong data-direction={focus?.net==null?'missing':focus.net>0?'positive':focus.net<0?'negative':'neutral'}>{amount(focus?.net??null)}<small>亿元</small></strong></div><div><span>20日净申赎<button aria-label="下载近20日ETF原始数据" onClick={()=>download(data,before.slice(-20),undefined,group)}><Download size={13}/></button></span><strong data-direction={stages.values[2]===null?'missing':stages.values[2]>0?'positive':stages.values[2]<0?'negative':'neutral'}>{amount(stages.values[2])}<small>亿元</small></strong></div><div><span>基金总规模<button aria-label="下载基金总规模原始数据" onClick={()=>focus&&download(data,[focus],undefined,group)}><Download size={13}/></button></span><strong>{focus?.scale==null?'—':number(focus.scale/1e8)}<small>亿元</small></strong></div></div></div>
+ <div id="basket-view-tabs" className="etf-view-tabs" role="tablist" aria-label="宽基ETF查看方式">{([{id:'trend',label:'资金趋势',Icon:ChartNoAxesCombined},{id:'comparison',label:'指数对比',Icon:ChartBar},{id:'table',label:'数据表',Icon:Table2}] as const).map(({id,label,Icon})=><button key={id} id={`basket-${id}-tab`} role="tab" aria-selected={view===id} aria-controls="basket-active-view" onClick={()=>setView(id)}><Icon size={17}/>{label}</button>)}</div>
+ <div id="basket-active-view" role="tabpanel" aria-labelledby={`basket-${view}-tab`}>
+ {view!=='comparison'&&<><div className="basket-toolbar"><ChartRange label="ETF篮子时间尺度" value={window} onChange={setWindow}><button aria-pressed={window==='custom'} onClick={()=>{setWindow('custom');setStart(shown[0]?.date??before[0]?.date??'');setEnd(shown.at(-1)?.date??focus?.date??'');}}>自选</button></ChartRange></div>{window==='custom'&&<div className="basket-custom"><label>开始日期<input type="date" aria-label="观察开始日期" min={before[0]?.date} max={end||focus?.date} value={start} onChange={e=>setStart(e.target.value)}/></label><label>结束日期<input type="date" aria-label="观察结束日期" min={start||before[0]?.date} max={focus?.date} value={end} onChange={e=>setEnd(e.target.value)}/></label></div>}<RangeCoverage selection={selection}/></>}
+ {view==='trend'&&<><div className="basket-range-meta"><span>区间累计 {amount(rangeNet)} 亿元 · 日均 {amount(rangeNet===null?null:rangeNet/shown.length)} 亿元</span></div>{completeCount<shown.length&&<p className="fine" role="status">该区间完整 {completeCount}/{shown.length} 日；缺失处留空，完整区间累计与日均暂不计算。</p>}<BasketChart points={shown} data={data} group={group} selectedDate={focus?.date} mode={chartMode} onModeChange={setChartMode}/><div className="etf-next-views"><button onClick={()=>setView('comparison')}>查看各指数与多周期对比</button><button onClick={()=>setView('table')}>查看逐只ETF与逐日数据表</button></div></>}
+ {view==='comparison'&&<><BasketPeriods id="basket-periods" showGroup={false}/><BasketComparisons onCategory={openCategory}/></>}
+ {view==='table'&&<><span id="basket-details"/><BasketTable key={`${group}:${category}:${window}:${start}:${end}`} data={data} points={shown} before={before} focus={focus} group={group} mode={tableMode} onModeChange={setTableMode} initialCategory={category}/></>}
+ </div>
+ {error&&<p className="fine" role="status">{error}；保留上次完整结果。</p>}
+ </section>;
 }
 
 export function EtfBasketReference(){return <details className="guide-block compact-fold" id="guide-etf-basket"><summary><span className="guide-index">05 · 关联宽基 ETF 申赎</span><h4>汇金相关宽基观察</h4><span className="fold-hint">展开解读</span></summary><div className="fold-content"><p className="guide-description">日终份额变化与资金承接方向 · 估算金额用亿元</p><div className="reference-list"><div><strong>单日与阶段均净申购</strong><span>当日及所选阶段份额对应的资产净增加；不代表每天都在申购。</span></div><div><strong>单日净申购，阶段仍净赎回</strong><span>当日方向转正，尚未改变阶段累计结果。</span></div><div><strong>单日净赎回，阶段仍净申购</strong><span>当日有净赎回，阶段累计仍为正。</span></div><div><strong>单日与阶段均净赎回</strong><span>当日及阶段均为净减少；不能据此认定汇金撤出。</span></div></div><p className="fine">估算＝（当日基金份额－上一交易日份额×当日折算系数）×当日单位净值，无折算时系数为1。申赎可能以证券等对价进行，并非严格现金流。二级市场交易不直接改变基金总份额；基金总规模也不是汇金持仓金额。零仅表示确认没有净份额变化，缺失另标待齐。</p><p className="fine"><a href="https://www.sse.com.cn/assortment/fund/etf/question/" target="_blank" rel="noreferrer">上交所ETF投资者问答</a> · 指标不直接生成买卖指令。</p></div></details>;}

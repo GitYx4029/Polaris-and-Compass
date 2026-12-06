@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import "./dashboard-theme.css";
 import "./chart-series.css";
+import "./etf-workspace.css";
 
 export const metadata: Metadata = {
   title: "大A观测助手",
