@@ -13,7 +13,7 @@ import FloatingToc from "./FloatingToc";
 import DailyQuote from "./DailyQuote";
 import MarginPanel, { MarginProvider, MarginReference, MarginDownload, MarginOverview, MarginTrendPanel } from "./MarginPanel";
 import { navigationGroups } from "@/lib/navigation";
-import { dataUrls } from "@/lib/dataDelivery";
+import { readCachedSnapshot,readVerifiedSnapshot,writeCachedSnapshot,type VerifiedSnapshot } from "@/lib/dataDelivery";
 import {ObservationProvider,useObservation} from './ObservationContext';
 import {BasketProvider} from './BasketData';
 import WorkspaceNav,{WorkspaceDate,WorkspaceRefresh} from './WorkspaceNav';
@@ -26,7 +26,7 @@ import SectionInfo from './SectionInfo';
 import TimeSeriesPlot from './TimeSeriesPlot';
 import ChartRange,{RangeCoverage} from './ChartRange';
 import {selectChartRange} from '@/lib/chartRange';
-import {asOfIndex} from '@/lib/observation';
+import {nearestObservationIndex} from '@/lib/observation';
 
 function ObservationHeading({index}:{index:number}) {
   const group=navigationGroups[index];
@@ -91,26 +91,28 @@ function browserKline(symbol: "sh000001"|"sz399001"|"sh510300") {
   });
 }
 
-async function fetchSnapshot():Promise<Snapshot|null>{
-  const path=dataUrls("market-snapshot.json")[0];
-  const read=async(url:string)=>{
-    const response=await fetch(`${url}?t=${Date.now()}`,{cache:"no-store",signal:AbortSignal.timeout(8000)});
-    if(!response.ok)throw new Error(`快照 ${response.status}`);
-    const value=await response.json() as Snapshot;
-    if(!Array.isArray(value.history)||value.history.length<20||!/^\d{4}-\d\d-\d\d$/.test(value.asOf))throw new Error("快照格式异常");
-    const latest=value.history.at(-1);
-    const todayChina=new Date(Date.now()+8*3600_000).toISOString().slice(0,10);
-    if(latest?.date!==value.asOf||value.asOf>todayChina||!Number.isFinite(latest.sh)||latest.sh<=0||!Number.isFinite(latest.sz)||latest.sz<=0)throw new Error("快照交易日不一致");
-    return value;
-  };
-  try{return await read(path)}
-  catch {return null}
+function validateMarketSnapshot(value:unknown):asserts value is Snapshot{
+  const snapshot=value as Snapshot;
+  if(!Array.isArray(snapshot?.history)||snapshot.history.length<20||!/^\d{4}-\d\d-\d\d$/.test(snapshot.asOf))throw new Error("快照格式异常");
+  const latest=snapshot.history.at(-1);
+  const todayChina=new Date(Date.now()+8*3600_000).toISOString().slice(0,10);
+  if(latest?.date!==snapshot.asOf||snapshot.asOf>todayChina||!Number.isFinite(latest.sh)||latest.sh<=0||!Number.isFinite(latest.sz)||latest.sz<=0)throw new Error("快照交易日不一致");
+  if(!Number.isFinite(Date.parse(snapshot.generatedAt)))throw new Error("快照核验时间异常");
 }
-
-function resultFromSnapshot(snapshot:Snapshot):Result {
+async function fetchSnapshot():Promise<VerifiedSnapshot<Snapshot>|null>{
+  const cached=readCachedSnapshot<Snapshot>("polaris-market-v1",validateMarketSnapshot);
+  try{
+    const result=await readVerifiedSnapshot<Snapshot>("market-snapshot.json",validateMarketSnapshot,{cached,timeoutMs:8000});
+    if(result.source!=="cache")writeCachedSnapshot("polaris-market-v1",result.data);
+    return result;
+  }catch{return null}
+}
+function resultFromSnapshot(snapshot:Snapshot,delivery?:VerifiedSnapshot<Snapshot>):Result {
   const days=composeDays(snapshot.history.map(({date,sh,sz})=>({date,sh,sz})));
   if(days.length<20||days.at(-1)?.date!==snapshot.asOf)throw new Error("核验快照缺少完整交易日");
-  return {days,quoteAt:snapshot.quoteAt??[null,null],source:"定时核验快照（腾讯历史行情）",
+  const source=delivery?.source==="cache"?"本机已核验缓存（腾讯历史行情）":
+    delivery?.source==="same-origin"?"同源发布快照（腾讯历史行情）":"独立数据服务快照（腾讯历史行情）";
+  return {days,quoteAt:snapshot.quoteAt??[null,null],source:source+(delivery?.stale?"，网络待恢复":""),
     checkedAt:new Date().toISOString(),snapshot,etf300:null};
 }
 
@@ -118,7 +120,7 @@ async function fetchLiveRows():Promise<{rows:MarketRow[];quoteAt:(string|null)[]
   let rows:MarketRow[], quoteAt:(string|null)[], source:string;
   try {
     // GitHub Pages is static; use Tencent's browser script response there.
-    if(window.location.hostname.endsWith(".github.io"))throw new Error("static-host");
+    if(window.location.hostname.endsWith(".github.io")||["localhost","127.0.0.1"].includes(window.location.hostname))throw new Error("static-host");
     const response=await fetch("/api/market",{cache:"no-store"});
     if(!response.ok)throw new Error(`服务端 ${response.status}`);
     const data=await response.json() as {rows:MarketRow[];quoteAt:(string|null)[];source:string};
@@ -134,20 +136,21 @@ async function fetchLiveRows():Promise<{rows:MarketRow[];quoteAt:(string|null)[]
 }
 
 async function loadMarket(onSnapshot:(interim:Result)=>void):Promise<Result> {
-  // Start the verified snapshot and live quote at the same time. The snapshot
-  // can render first when an upstream provider is slow or temporarily blocked.
+  // Start verified delivery and live quotes together. A same-origin snapshot or
+  // verified cache can render without waiting for the independent service.
   const snapshotPromise=fetchSnapshot().then(snapshot=>{
-    if(snapshot){try{onSnapshot(resultFromSnapshot(snapshot))}catch{}}
+    if(snapshot){try{onSnapshot(resultFromSnapshot(snapshot.data,snapshot))}catch{}}
     return snapshot;
   });
   const livePromise=fetchLiveRows().then(value=>({value,error:null})).catch(error=>({value:null,error}));
-  const [{value:live,error},snapshot]=await Promise.all([livePromise,snapshotPromise]);
-  if(!live){if(snapshot)return resultFromSnapshot(snapshot);throw error??new Error("行情与快照均不可用")}
+  const [{value:live,error},delivery]=await Promise.all([livePromise,snapshotPromise]);
+  const snapshot=delivery?.data??null;
+  if(!live){if(delivery)return resultFromSnapshot(snapshot!,delivery);throw error??new Error("行情与快照均不可用")}
   const {rows,quoteAt,source}=live;
   const days=composeDays(rows);
   const todayChina=new Date(Date.now()+8*3600_000).toISOString().slice(0,10);
-  if(days.length<20||days.at(-1)!.date>todayChina){if(snapshot)return resultFromSnapshot(snapshot);throw new Error(`仅取得 ${days.length} 个完整交易日，无法核实近20日成交额。`)}
-  if(snapshot&&snapshot.asOf>days.at(-1)!.date)return resultFromSnapshot(snapshot);
+  if(days.length<20||days.at(-1)!.date>todayChina){if(delivery)return resultFromSnapshot(snapshot!,delivery);throw new Error(`仅取得 ${days.length} 个完整交易日，无法核实近20日成交额。`)}
+  if(snapshot&&snapshot.asOf>days.at(-1)!.date)return resultFromSnapshot(snapshot,delivery??undefined);
   // Verified past 510300 observations are already in the daily snapshot. Only
   // request its full K-line when today's session could be newer than the snapshot.
   const latestDate=days.at(-1)?.date;
@@ -245,9 +248,9 @@ function Chart({data}:{data:Day[]}) {
   const {date,selectDate}=useObservation();
   const [period,setPeriod]=useState("1y"),[hover,setHover]=useState<number|null>(null);
   const selection=selectChartRange(data.filter(d=>d.roll20!==undefined),period),pts=selection.points;
-  const picked=asOfIndex(pts,date),active=hover??picked,selected=pts[active];
+  const picked=nearestObservationIndex(pts,date),active=hover??picked,selected=pts[active];
   return <div className="rolling-chart-view"><ChartRange label="滚动累计时间尺度" value={period} onChange={key=>{setPeriod(key);setHover(null);}}/><RangeCoverage selection={selection}/>
-    <div className="chart-focus-readout" role="status">{selected?<><strong>{selected.date}</strong><span>20 日累计 <b>{(selected.roll20!/10000).toFixed(4)} 万亿元</b></span><span>20 日均额 <b>{yi(selected.avg20!)} 亿元</b></span><span>资金温度 <b>{(selected.heat!*100).toFixed(1)}%</b></span><span>当日合计 <b>{(selected.total/10000).toFixed(4)} 万亿元</b></span><span>沪市 / 深市 <b>{(selected.sh/10000).toFixed(4)} / {(selected.sz/10000).toFixed(4)} 万亿元</b></span>{hover===null&&date&&date!==selected.date&&<span className="readout-date-note">所选 {date} 无完整滚动值，显示此前最近记录</span>}</>:<span>所选日无完整20日滚动记录</span>}</div>
+    <div className="chart-focus-readout" role="status">{selected?<><strong>{selected.date}</strong><span>20 日累计 <b>{(selected.roll20!/10000).toFixed(4)} 万亿元</b></span><span>20 日均额 <b>{yi(selected.avg20!)} 亿元</b></span><span>资金温度 <b>{(selected.heat!*100).toFixed(1)}%</b></span><span>当日合计 <b>{(selected.total/10000).toFixed(4)} 万亿元</b></span><span>沪市 / 深市 <b>{(selected.sh/10000).toFixed(4)} / {(selected.sz/10000).toFixed(4)} 万亿元</b></span>{hover===null&&date&&date!==selected.date&&<span className="readout-date-note">当前窗口未包含所选 {date}，已定位窗口内可用交易日</span>}</>:<span>所选日无完整20日滚动记录</span>}</div>
     <TimeSeriesPlot dates={pts.map(p=>p.date)} lines={[{key:'rolling',label:'20日累计',color:'#75e4cd',values:pts.map(p=>p.roll20!/10000)}]} leftLabel="20日累计 · 万亿元" label="近20交易日累计成交额走势" includeZero={false} active={active} onHover={setHover} onSelect={i=>selectDate(pts[i].date)} references={[55,60,110,115].map(value=>({value,label:`${value} 万亿`}))}/>
     {!!pts.length&&<label className="chart-scrubber"><span>拖动选择交易日</span><input type="range" min={0} max={pts.length-1} step={1} value={Math.max(0,picked)} style={{"--scrub-progress":`${Math.max(0,picked)/Math.max(1,pts.length-1)*100}%`} as CSSProperties} onChange={event=>{setHover(null);selectDate(pts[Number(event.currentTarget.value)].date);}} aria-label="选择滚动累计交易日"/><strong>{selected?.date??"所选日无记录"}</strong></label>}
   </div>;
@@ -358,7 +361,7 @@ function Dashboard() {
   const [shareOpen,setShareOpen]=useState(false);
   const [shareFeedback,setShareFeedback]=useState("");
   const [detailStatus,setDetailStatus]=useState("");
-  const shareDialog=useRef<HTMLElement>(null);
+  const shareDialog=useRef<HTMLElement>(null),shareReturnFocus=useRef<HTMLElement|null>(null);
   const requestId=useRef(0);
   const inFlight=useRef(false);
   const refresh=useCallback(async()=>{
@@ -378,6 +381,10 @@ function Dashboard() {
       const needStar=existing?.star===undefined||diagnostic;
       const needEtf=existing?.etf===undefined||diagnostic;
       if(!date||!recoveryReady(next))return;
+      if(!diagnostic&&(needStar||needEtf)){
+        if(id===requestId.current)setDetailStatus("细分项待仓库补采；首屏不自动执行全代码段扫描。需要诊断时使用 ?checkDetail。");
+        return;
+      }
       if(!needStar&&!needEtf){if(id===requestId.current)setDetailStatus('');return}
       const retryKey=`ashare_retry_${date}`;
       if(!diagnostic&&Number(storageGet(retryKey)??0)>Date.now())return;
@@ -437,10 +444,24 @@ function Dashboard() {
     return()=>clearInterval(clock);
   },[]);
   useEffect(()=>{
+    if(view!=="today"&&shareOpen)setShareOpen(false);
+  },[view,shareOpen]);
+  useEffect(()=>{
     if(!shareOpen)return;
-    const onKey=(event:KeyboardEvent)=>{if(event.key==="Escape")setShareOpen(false)};
+    const previousOverflow=document.body.style.overflow;
+    document.body.style.overflow="hidden";
+    const onKey=(event:KeyboardEvent)=>{
+      if(event.key==="Escape"){event.preventDefault();setShareOpen(false);return;}
+      if(event.key!=="Tab")return;
+      const items=Array.from(shareDialog.current?.querySelectorAll<HTMLElement>('button:not([disabled]),a[href],[tabindex]:not([tabindex="-1"])')??[])
+        .filter(element=>element.getClientRects().length>0);
+      if(!items.length)return;
+      const first=items[0],last=items.at(-1)!;
+      if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+      else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+    };
     document.addEventListener("keydown",onKey);
-    return()=>document.removeEventListener("keydown",onKey);
+    return()=>{document.removeEventListener("keydown",onKey);document.body.style.overflow=previousOverflow;shareReturnFocus.current?.focus();};
   },[shareOpen]);
   useEffect(()=>{
     if(!shareOpen)return;
@@ -518,7 +539,6 @@ function Dashboard() {
     <header className="topbar"><div className="topbar-title"><h1 className="brand"><span className="brand-mark"/>大A观测助手</h1><FloatingToc/></div><div className="top-right"><WorkspaceDate dates={days.map(d=>d.date)}/><WorkspaceRefresh onRefresh={refresh} loading={loading}/></div></header>
     <WorkspaceNav marketDate={latest?.date} phase={phase} marketLoading={loading}/>
     <div className="content compact-layout dashboard-layout">
-      <DailyQuote quote={dailyQuote} hidden={view!=="today"} onShare={()=>{setShareFeedback("");setShareOpen(true);}}/>
       {shareOpen&&<div className="share-backdrop" onClick={event=>{if(event.target===event.currentTarget)setShareOpen(false)}}><section ref={shareDialog} className="share-dialog" role="dialog" aria-modal="true" aria-label="投资观点分享卡片"><div className="share-heading"><button type="button" onClick={()=>setShareOpen(false)} aria-label="关闭分享卡片" autoFocus><X size={19}/></button></div><div className="share-card"><span>大A观测助手 · 今日投资观点</span><blockquote>“{dailyQuote.text}”</blockquote><p className="share-author">—— {dailyQuote.author}</p><p className="share-source">出处：<a href={dailyQuote.url} target="_blank" rel="noreferrer">{dailyQuote.source} · {dailyQuote.locator}</a></p><p className="share-paraphrase">据原文意译或归纳</p><div className="share-market"><h3>市场数据 · {latest?.date??date??today} · {latest?phase:"等待数据"}</h3><div className="share-market-grid">{shareData.map(item=><div key={item.label}><span>{item.label}</span><strong>{item.value}</strong>{item.note&&<small>{item.note}</small>}</div>)}</div></div><footer>powered by C.Luo w/ChatGPT</footer></div><div className="share-actions"><button type="button" onClick={saveQuoteImage}><Download size={17}/>保存图片 PNG</button><button type="button" onClick={copyQuote}><Copy size={17}/>复制分享文案</button><button type="button" onClick={shareQuote}><Share2 size={17}/>系统分享</button></div><p className="share-feedback" role="status">{shareFeedback}</p></section></div>}
       {date&&!latest&&!loading&&result&&<p className="notice">所选 {date} 暂无沪深行情记录；ETF与融资按各自已核验的历史记录展示，不使用之后的数据代替。</p>}
       {error&&<div className="notice error" role="alert">{error} <button onClick={refresh}>重试</button></div>}
@@ -529,12 +549,13 @@ function Dashboard() {
         <article id="rolling" className="metric rolling-overview"><div className="metric-title">近 20 日累计<DataDownload result={result} metric="roll20" iconOnly/></div><div className="big">{complete?.roll20!==undefined?wan(complete.roll20):"—"}<span>万亿元</span></div><p className="overview-note">{!latest?(loading?"读取中":"暂无记录"):provisional&&complete?`截至 ${complete.date}`:complete?.roll20!==undefined&&completePrev?.roll20!==undefined?`较上一交易日 ${((complete.roll20/completePrev.roll20-1)*100).toFixed(1)}%`:"历史不足20日"}</p>{!provisional&&rollingMark(complete?.roll20)&&<a className="metric-mark" href="#guide-rolling">{rollingMark(complete?.roll20)}</a>}<div className="overview-baseline"><span className="overview-baseline-label">20 日均额</span><span className="overview-baseline-value"><b>{complete?.avg20!==undefined?yi(complete.avg20):"—"}</b><span className="overview-baseline-unit">亿元 / 日</span></span><DataDownload result={result} metric="avg20" iconOnly/></div><div className="metric-actions"><a href="#guide-rolling" aria-label="北极星 · 解读参考"><span className="overview-reference-full">北极星 · 解读参考</span><span className="overview-reference-short" aria-hidden="true">解读参考</span></a><a href="#rolling-trend">查看趋势</a></div></article>
         <MarginOverview/>
       </div>
+      <DailyQuote quote={dailyQuote} hidden={false} onShare={()=>{shareReturnFocus.current=document.activeElement as HTMLElement;setShareFeedback("");setShareOpen(true);}}/>
       <OverviewChart days={days} provisional={chartProvisional} onDownload={()=>result&&downloadHistory(result)}/>
       <BasketPeriods marketDate={latest?.date}/>
       </section>
       <section id={navigationGroups[1].id} className="observation-group workspace-view" role="tabpanel" aria-labelledby="tab-market" hidden={view!=="market"}><ObservationHeading index={1}/>
       <section id="market-depth" className="panel market-depth"><div className="panel-header"><div><p className="eyebrow">MARKET DEPTH / DAILY</p><h3>{navigationGroups[1].links[0].label}</h3></div><div className="flow-actions"><span className="data-unit">{latest?.date??"等待数据"} · 亿元</span><SectionInfo label="市场成交额"><p>沪深成交额、科创板、ETF和单只ETF按各自已核验口径展示。科创板为沪市子集，510300为沪深300ETF华泰柏瑞；包含关系不代表可相加。</p>{latestDetail?.etfSh!==undefined&&latestDetail?.etfSz!==undefined&&<p className="fine etf-breakdown">ETF 分市场：沪市 {yi(latestDetail.etfSh)} 亿元 <DataDownload result={result} metric="etfSh" iconOnly/>{relativeMark(latestDetail.etfSh,prevDetail?.etfSh,etfComparable)&&<span className="metric-mark neutral">{relativeMark(latestDetail.etfSh,prevDetail?.etfSh)}</span>}＋深市 {yi(latestDetail.etfSz)} 亿元 <DataDownload result={result} metric="etfSz" iconOnly/>{relativeMark(latestDetail.etfSz,prevDetail?.etfSz,etfComparable)&&<span className="metric-mark neutral">{relativeMark(latestDetail.etfSz,prevDetail?.etfSz)}</span>}；核对于 {latestDetail.etfCheckedAt?new Date(latestDetail.etfCheckedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"}):"未知"}（北京时间）。</p>}
-        <p className="fine">ETF 已核对 {latestDetail?.etfCount?.toLocaleString("zh-CN")??"—"} 只；来源：{latestDetail?.etfSource??"待核实"}。细分项与上层市场之间存在包含关系，不应直接相加。ETF 为沪深场内 ETF 成交额，不等同全部基金；510300 已计入 ETF。科创板最近核对：{latestDetail?.starCheckedAt?new Date(latestDetail.starCheckedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"}):"待核实"}；来源：{latestDetail?.starSource??"待核实"}。</p>{latest&&latestDetail?.star===undefined&&<p>科创板同日分类成交额暂缺，正在按原口径补采；不使用科创综指等不同口径代填。</p>}</SectionInfo></div></div>
+        <p className="fine">ETF 已核对 {latestDetail?.etfCount?.toLocaleString("zh-CN")??"—"} 只；来源：{latestDetail?.etfSource??"待核实"}。细分项与上层市场之间存在包含关系，不应直接相加。ETF 为沪深场内 ETF 成交额，不等同全部基金；510300 已计入 ETF。科创板最近核对：{latestDetail?.starCheckedAt?new Date(latestDetail.starCheckedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"}):"待核实"}；来源：{latestDetail?.starSource??"待核实"}。</p>{latest&&latestDetail?.star===undefined&&<p>科创板同日分类成交额暂缺，普通访问不自动全量补采；不使用科创综指等不同口径代填。</p>}</SectionInfo></div></div>
         <div className="depth-list">{[
           {metric:"total",label:"沪深两市",value:latest?.total,note:"",mark:relativeMark(latest?.total,prev?.total,comparable)},
           {metric:"sh",label:"上证市场",value:latest?.sh,note:"",mark:relativeMark(latest?.sh,prev?.sh,comparable)},
@@ -579,7 +600,7 @@ function Dashboard() {
         <p className="fine guide-disclaimer">前三项为原有经验观察规则；融资及ETF申赎用于描述历史位置与资金变化，均不直接生成买卖指令。</p>
 
         <details className="compact-note indicator-reference"><summary>指标层级与作用</summary><p>沪深合计：全市场成交活跃度；上证、深证：观察两地市场分布；科创板：观察沪市科技板块；沪深 ETF：观察交易所基金；510300：观察单只宽基 ETF。20 日累计：观察中期总量；20 日平均：作为当日比较基准；资金温度：当日成交额相对基准的倍数。</p></details>
-      <details id="data-method" className="compact-note"><summary>数据来源、更新与核验说明</summary><footer><p><strong>数据口径</strong> 页面中的“量”统一指成交额，不是成交股数或 ETF 份数。腾讯行情上证指数与深证成指的沪、深市场成交额由万元换算为亿元；该行情口径与严格仅计 A 股的交易所分类统计有细微差异。20 日累计由连续 20 个共同交易日计算，20 日均量＝累计额 ÷ 20，资金温度＝当日沪深合计 ÷ 20 日均量。</p><p><strong>更新与核对</strong> 页面打开时，北京时间 12:00、15:15、15:55、16:55、17:55、18:55 定点刷新，在北京时间工作日 09:15—16:30 的可变时段每 2 分钟核对；重新打开页面也会立即读取。科创板、ETF 的数据由仓库工作流于交易日午间与收盘后的多个错峰时点抓取，若工作流漏采，收盘后浏览器会按完整代码范围直连补采，并检查日期、金额与覆盖数量；补采结果仅在当前浏览器保存，仓库快照仍须由工作流提交。无同日合格数据时显示“待核实”。{result&&` ${result.source}；行情时间 ${quoteTime??"未知"}（北京时间）；本页核对 ${new Date(result.checkedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})}。`}{result?.snapshot&&` ${result.snapshot.clientRecoveredAt?"浏览器细分项补采":"细分项仓库快照"} ${new Date(result.snapshot.generatedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})}。`}</p><p><strong>来源</strong> <a href="https://gu.qq.com/sh000001/zs" target="_blank" rel="noreferrer">腾讯财经·上证指数</a> · <a href="https://gu.qq.com/sz399001/zs" target="_blank" rel="noreferrer">腾讯财经·深证成指</a> · <a href="https://gu.qq.com/sh510300" target="_blank" rel="noreferrer">腾讯财经·510300</a> · <a href="https://www.sse.com.cn/market/stockdata/overview/day/" target="_blank" rel="noreferrer">上交所·股票成交概况</a> · <a href="https://qt.gtimg.cn/q=sh510300" target="_blank" rel="noreferrer">腾讯财经·ETF 报价</a>。观察区间仅供自定义监测，不构成投资建议。</p></footer></details>
+      <details id="data-method" className="compact-note"><summary>数据来源、更新与核验说明</summary><footer><p><strong>数据口径</strong> 页面中的“量”统一指成交额，不是成交股数或 ETF 份数。腾讯行情上证指数与深证成指的沪、深市场成交额由万元换算为亿元；该行情口径与严格仅计 A 股的交易所分类统计有细微差异。20 日累计由连续 20 个共同交易日计算，20 日均量＝累计额 ÷ 20，资金温度＝当日沪深合计 ÷ 20 日均量。</p><p><strong>更新与核对</strong> 页面打开时，北京时间 12:00、15:15、15:55、16:55、17:55、18:55 定点刷新，在北京时间工作日 09:15—16:30 的可变时段每 2 分钟核对；重新打开页面也会立即读取。科创板、ETF 的数据由仓库工作流于交易日午间与收盘后的多个错峰时点抓取，若工作流漏采，普通访问保留“待核实”，不在首屏自动执行全代码段扫描；仅显式使用 ?checkDetail 诊断时，浏览器才按完整代码范围直连补采并检查日期、金额与覆盖数量。补采结果仅在当前浏览器保存，仓库快照仍须由工作流提交。无同日合格数据时显示“待核实”。{result&&` ${result.source}；行情时间 ${quoteTime??"未知"}（北京时间）；本页核对 ${new Date(result.checkedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})}。`}{result?.snapshot&&` ${result.snapshot.clientRecoveredAt?"浏览器细分项补采":"细分项仓库快照"} ${new Date(result.snapshot.generatedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})}。`}</p><p><strong>来源</strong> <a href="https://gu.qq.com/sh000001/zs" target="_blank" rel="noreferrer">腾讯财经·上证指数</a> · <a href="https://gu.qq.com/sz399001/zs" target="_blank" rel="noreferrer">腾讯财经·深证成指</a> · <a href="https://gu.qq.com/sh510300" target="_blank" rel="noreferrer">腾讯财经·510300</a> · <a href="https://www.sse.com.cn/market/stockdata/overview/day/" target="_blank" rel="noreferrer">上交所·股票成交概况</a> · <a href="https://qt.gtimg.cn/q=sh510300" target="_blank" rel="noreferrer">腾讯财经·ETF 报价</a>。观察区间仅供自定义监测，不构成投资建议。</p></footer></details>
 
       </section>
       <section id="quote-library" className="quote-library quote-library-download" aria-label="投资观点库下载"><button className="quote-export" onClick={downloadQuotes}><Download size={15}/>投资观点库下载</button></section>
