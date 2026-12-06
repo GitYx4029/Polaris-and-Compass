@@ -1,6 +1,9 @@
 node_modules/
 .next/
 dist/
+out/
+.playwright-cli/
+next-env.d.ts
 .env*
 !.env.example
 *.tsbuildinfo

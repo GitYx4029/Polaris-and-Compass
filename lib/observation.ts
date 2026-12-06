@@ -5,6 +5,11 @@ export function asOfIndex<T extends {date:string}>(rows:readonly T[],date?:strin
   while(lo<hi){const mid=(lo+hi)>>>1;if(rows[mid].date<=date)lo=mid+1;else hi=mid;}
   return lo-1;
 }
+export function nearestObservationIndex<T extends {date:string}>(rows:readonly T[],date?:string|null):number {
+  if(!rows.length)return -1;
+  if(!date)return rows.length-1;
+  return Math.max(0,Math.min(rows.length-1,asOfIndex(rows,date)));
+}
 export function strictSum<T>(rows:readonly T[],count:number|undefined,value:(row:T)=>number|null|undefined):number|null {
   const selected=count===undefined?rows:rows.slice(-count);
   if(!selected.length||count!==undefined&&selected.length<count)return null;
