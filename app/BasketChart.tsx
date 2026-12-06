@@ -4,6 +4,7 @@ import {Download,LockKeyhole,Unlock,ChevronLeft,ChevronRight} from 'lucide-react
 import {basketCumulative,type BasketPoint,type BasketSnapshot} from '@/lib/etfBasket';
 import {downloadBasket} from '@/lib/basketCsv';
 import {useObservation} from './ObservationContext';
+import {nearestObservationIndex} from '@/lib/observation';
 import TimeSeriesPlot from './TimeSeriesPlot';
 
 const amount=(v:number|null)=>v===null?'—':`${v>0?'+':''}${(v/1e8).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
@@ -13,8 +14,9 @@ function BasketChart({points,data,group,selectedDate,mode,onModeChange:setMode}:
   const series=useMemo(()=>({dates:points.map(p=>p.date),cumulative:basketCumulative(points)}),[points]);
   const lines=useMemo(()=>mode==='flow'?[{key:'cumulative',label:'区间累计净申赎',color:'#87c6ee',values:series.cumulative.map(v=>v===null?null:v/1e8)}]:[{key:'scale',label:'基金总规模',color:'#b8b4e8',values:points.map(p=>p.scale===null?null:p.scale/1e8)}],[points,series,mode]);
   const bars=useMemo(()=>mode==='flow'?{label:'每日净申赎',values:points.map(p=>p.net===null?null:p.net/1e8)}:undefined,[points,mode]);
-  const pinIndex=points.findIndex(p=>p.date===pinned),selected=points.findIndex(p=>p.date===selectedDate);
-  const locked=pinIndex>=0,active=locked?pinIndex:hover??selected,focus=points[active];
+  const pinIndex=points.findIndex(p=>p.date===pinned),selected=nearestObservationIndex(points,selectedDate);
+  const validHover=hover!==null&&points[hover]?hover:null;
+  const locked=pinIndex>=0,active=locked?pinIndex:validHover??selected,focus=points[active];
   const clear=()=>{setPinned(null);setHover(null);};
   const pin=(i:number)=>{if(points[i]){setPinned(points[i].date);setHover(null);}};
   return <div className="etf-chart-workspace" id={mode==='scale'?'basket-scale':'basket-trend'}>

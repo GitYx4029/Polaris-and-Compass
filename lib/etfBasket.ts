@@ -59,7 +59,7 @@ export function basketSeries(s:BasketSnapshot,group:"all"|"core"|"extended"="all
     return {date,net:expected>0&&valid===expected?net:null,scale:scaleExpected>0&&scaleCount===scaleExpected?scale:null,expected,valid,groups,flows,rates};
   });
 }
-export const basketWindows=[{key:"1m",label:"近1月",months:1},{key:"3m",label:"近3月",months:3},{key:"6m",label:"近半年",months:6},{key:"1y",label:"近1年",months:12},{key:"3y",label:"近3年",months:36},{key:"all",label:"全部",months:0}] as const;
+export const basketWindows=[{key:"1m",label:"近1月",months:1},{key:"3m",label:"近3月",months:3},{key:"6m",label:"近半年",months:6},{key:"1y",label:"近1年",months:12},{key:"3y",label:"近3年",months:36},{key:"all",label:"已归档全部",months:0}] as const;
 export function basketRange(points:BasketPoint[],key:string,start?:string,end?:string){
   if(!points.length)return [];
   let last=end??points.at(-1)!.date,first=start;
