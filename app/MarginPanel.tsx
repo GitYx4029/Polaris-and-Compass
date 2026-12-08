@@ -3,7 +3,8 @@ import useUrlState from './useUrlState';
 import {rangeKeys} from '@/lib/observationUrl';
 
 import {createContext,useContext,useEffect,useMemo,useState,type CSSProperties,type ReactNode} from "react";
-import {isNewerSnapshot,readCachedSnapshot,readVerifiedSnapshot,writeCachedSnapshot} from "@/lib/dataDelivery";
+import useVerifiedHistory from './useVerifiedHistory';
+import {createMarginSummary,validateMarginSummary,type MarginSummary} from '@/lib/snapshotSummary';
 import {Download,RefreshCw} from "lucide-react";
 import {asOfIndex} from '@/lib/observation';
 import {useObservation} from './ObservationContext';
@@ -11,56 +12,26 @@ import {selectChartRange} from '@/lib/chartRange';
 import ChartRange,{RangeCoverage} from './ChartRange';
 import TimeSeriesPlot from './TimeSeriesPlot';
 import SectionInfo from './SectionInfo';
-import {startSnapshotPolling} from '@/lib/refreshPolicy';
 import {validateMargin,marginSeries,marginLadder,ladderLabels,marginSources,marginResearch,
   type MarginSnapshot,type MarginPoint,type LadderKey} from "@/lib/margin";
 
 type State={snapshot:MarginSnapshot|null;points:MarginPoint[];index:number;pick:(i:number)=>void;
-  loading:boolean;error:string;refresh:()=>void;marketDate?:string;ladderKey:LadderKey;setLadderKey:(key:LadderKey)=>void};
+  summary:MarginSummary|null;historyLoading:boolean;ensureHistory:()=>Promise<MarginSnapshot>;loading:boolean;error:string;refresh:()=>void;marketDate?:string;ladderKey:LadderKey;setLadderKey:(key:LadderKey)=>void};
 const Context=createContext<State|null>(null);
 export const useMargin=()=>{const state=useContext(Context);if(!state)throw Error("融资数据上下文缺失");return state;};
 const numeric=(value:number,digits=2)=>value.toLocaleString("zh-CN",{minimumFractionDigits:digits,maximumFractionDigits:digits});
 const yi=(value:number)=>numeric(value/1e8),wan=(value:number)=>numeric(value/1e12,4);
 const signed=(value:number,digits=2)=>`${value>0?"+":""}${numeric(value,digits)}`;
 
+const marginConfig={name:'margin',cacheKey:'polaris-margin-v1',validateFull:validateMargin,validateSummary:validateMarginSummary,createSummary:createMarginSummary};
 export function MarginProvider({children,marketDate}:{children:ReactNode;marketDate?:string}){
-  const {date,selectDate}=useObservation();
-  const [snapshot,setSnapshot]=useState<MarginSnapshot|null>(null),[loading,setLoading]=useState(true);
-  const [error,setError]=useState(""),[revision,setRevision]=useState(0);
+  const {date,selectDate,view}=useObservation(),state=useVerifiedHistory(marginConfig);
+  const {full:snapshot,summary,ensureHistory}=state;
   const [ladderKey,setLadderKey]=useState<LadderKey>("intensity20");
-  useEffect(()=>{
-    const controller=new AbortController();let alive=true;
-    const cached=readCachedSnapshot<MarginSnapshot>("polaris-margin-v1",value=>validateMargin(value));
-    if(!snapshot&&cached)setSnapshot(cached);
-    const run=async()=>{
-      setLoading(true);
-      const cachedNow=snapshot??readCachedSnapshot<MarginSnapshot>("polaris-margin-v1",value=>validateMargin(value));
-      try{
-        const result=await readVerifiedSnapshot<MarginSnapshot>("margin.json",value=>validateMargin(value),{
-          cached:cachedNow,signal:controller.signal,timeoutMs:7000,
-          onVerified:next=>{
-            if(!alive)return;
-            setSnapshot(previous=>!previous||!isNewerSnapshot(previous,next.data)?next.data:previous);
-            if(next.source!=="cache")writeCachedSnapshot("polaris-margin-v1",next.data);
-          },
-        });
-        if(!alive)return;
-        setSnapshot(previous=>!previous||!isNewerSnapshot(previous,result.data)?result.data:previous);
-        if(result.source!=="cache")writeCachedSnapshot("polaris-margin-v1",result.data);
-        setError(result.stale?"融资当前为本机已核验缓存，最新发布状态待确认。":"");
-      }catch(e){
-        if(controller.signal.aborted)return;
-        setError(e instanceof Error?e.message:"融资数据暂时无法读取；保留已核验记录，请稍后刷新。");
-      }finally{if(alive)setLoading(false);}
-    };
-    void run();const stop=startSnapshotPolling(run);
-    return()=>{alive=false;controller.abort();stop();};
-    // Snapshot is deliberately not a dependency: one fetch supplies both panels.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[revision]);
+  useEffect(()=>{if(view==='finance'||view==='resources'||date&&summary&&date<summary.asOf)void ensureHistory().catch(()=>{});},[view,date,summary,ensureHistory]);
   const points=useMemo(()=>snapshot?marginSeries(snapshot.history):[],[snapshot]);
   const index=asOfIndex(points,date);
-  return <Context.Provider value={{snapshot,points,index,pick:i=>selectDate(points[i]?.date??null),loading,error,refresh:()=>setRevision(r=>r+1),marketDate,ladderKey,setLadderKey}}>{children}</Context.Provider>;
+  return <Context.Provider value={{...state,snapshot,points,index,pick:i=>selectDate(points[i]?.date??null),marketDate,ladderKey,setLadderKey}}>{children}</Context.Provider>;
 }
 
 type DownloadMetric="all"|"balance"|"net"|"intensity"|"growth20";
@@ -75,17 +46,19 @@ const exportColumns:Record<DownloadMetric,[string,(p:MarginPoint)=>unknown][]>= 
 };
 const titles:Record<DownloadMetric,string>={all:"融资与杠杆",balance:"融资与两融余额",net:"融资净买入",intensity:"融资交易强度",growth20:"融资余额增速"};
 export function MarginDownload({metric="all",compact=false}:{metric?:DownloadMetric;compact?:boolean}){
-  const {snapshot,points}=useMargin();
-  const save=()=>{
-    if(!snapshot)return;
+  const {snapshot:available,summary,ensureHistory}=useMargin(),[downloading,setDownloading]=useState(false);
+  const save=async()=>{
+    setDownloading(true);
+    try{const snapshot=await ensureHistory(),points=marginSeries(snapshot.history);
     const columns=metric==="all"?Object.entries(exportColumns).filter(([key])=>key!=="all").flatMap(([,cols])=>cols):exportColumns[metric];
     const field=(v:unknown)=>`"${String(v??"").replaceAll('"','""')}"`;
     const head=["统计交易日",...columns.map(c=>c[0]),"范围","核验时间UTC","偿还额是否由余额推算","沪市官方偿还原值_备用模式(元)","融资历史来源","上交所核验来源","深市核验来源","股票行情来源","深市核验方式"];
     const rows=points.map(p=>[p.date,...columns.map(c=>c[1](p)),"沪深证券融资汇总，含ETF等标的",snapshot.generatedAt,!!(p.sh.repayInferred||p.sz.repayInferred),p.sh.reportedRepay,marginSources.em,marginSources.sh,p.szVerification==="emoney"?marginSources.backup:marginSources.sz,marginSources.tencent,p.szVerification==="emoney"?"东方财富与益盟同日交叉核验，待交易所复核":snapshot.checks.officialSzDates.includes(p.date)?"交易所同日核验":"交易所样本核验的历史序列"].map(field).join(","));
     const url=URL.createObjectURL(new Blob(["\ufeff",head.map(field).join(","),"\r\n",rows.join("\r\n")],{type:"text/csv;charset=utf-8"}));
     const a=document.createElement("a");a.href=url;a.download=`${titles[metric]}_${points[0].date}_${snapshot.asOf}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch{}finally{setDownloading(false);}
   };
-  return <button className={`data-export ${compact?"icon-only":""}`} onClick={save} disabled={!snapshot} aria-label={`下载${titles[metric]}历史 CSV`} title={`下载${titles[metric]}历史 CSV`}><Download size={14}/>{!compact&&"下载 CSV"}</button>;
+  return <button className={`data-export ${compact?"icon-only":""}`} onClick={()=>void save()} disabled={(!available&&!summary)||downloading} aria-label={`下载${titles[metric]}历史 CSV`} title={`下载${titles[metric]}历史 CSV`}><Download size={14}/>{!compact&&"下载 CSV"}</button>;
 }
 
 function LadderBadge({metric}:{metric:LadderKey}){
@@ -93,7 +66,7 @@ function LadderBadge({metric}:{metric:LadderKey}){
   return ladder?<a className="metric-mark neutral" href="#margin-reference" onClick={()=>setLadderKey(metric)}>{ladderLabels[metric][ladder.band]}</a>:<span className="margin-muted">历史样本待积累</span>;
 }
 export function MarginOverview(){
-  const {points,index,loading,error}=useMargin(),p=points[index];
+  const {points,index,summary,loading,error}=useMargin(),{date}=useObservation(),p=!date||date>= (summary?.asOf??'9999')?summary?.latest??points[index]:points[index];
   return <article className="metric margin-overview"><div className="metric-title">融资净买入<MarginDownload metric="net" compact/></div>
     <div className="big">{p?signed(p.net/1e8):"—"}<span>亿元</span></div>
     <p className="overview-note">{p?`融资统计 ${p.date} · ${p.streak===0?"当日净额为零":`连续 ${Math.abs(p.streak)} 日${p.streak>0?"净买入":"净偿还"}`}`:loading?"正在读取融资数据…":"暂无已核验数据"}</p>
@@ -126,7 +99,7 @@ function MarginCharts(){
 
 export default function MarginPanel(){
   const {snapshot,points,index,loading,error,refresh,marketDate,setLadderKey}=useMargin(),p=points[index];
-  return <section className="panel margin-panel" id="margin"><div className="fold-content"><div className="panel-header"><div><p className="eyebrow">MARGIN FINANCING / 杠杆资金</p><h3>融资与杠杆</h3></div>
+  return <section className="panel margin-panel" id="margin"><div className="fold-content"><div className="panel-header"><p className="panel-date">统计 {p?.date??"等待数据"}</p>
     <div className="flow-actions"><SectionInfo label="融资与杠杆"><p className="fine margin-proxy-note"><strong>口径：</strong>融资买入包含股票、ETF 等证券；分母为腾讯沪深指数所带的股票市场成交额，因此“交易强度”是可比历史代理比值，不是严格股票融资占比，不与股票专属占比阈值混用。净偿还可来自现金还款，不等同卖股流出。</p><p>线柱共用交易日，融资余额和净买入使用各自纵轴；融资余额增速为相对20个交易日前的变化。</p>{snapshot&&p&&<><p>核验时间：{new Date(snapshot.generatedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})}（北京时间）。</p><p>余额与买入、偿还历史：<a href={marginSources.em} target="_blank" rel="noreferrer">东方财富交易所汇总记录</a>；<a href={marginSources.sh} target="_blank" rel="noreferrer">上交所</a>核验 {snapshot.checks.officialSh} 日的余额、买入和两融合计，<a href={marginSources.sz} target="_blank" rel="noreferrer">深交所</a>核验日 {snapshot.checks.officialSzDates.join("、")}{snapshot.checks.backupSz&&<>；<a href={marginSources.backup} target="_blank" rel="noreferrer">益盟备用核验</a> {snapshot.checks.backupSz.dates.join("、")}（深市单独统计；按 0.01 亿元公布精度核对余额、买入、融券及两融合计，官方历史锚点 {snapshot.checks.backupSz.anchorDate}；不替换东方财富元级原值）</>}；同日股票行情：<a href={marginSources.tencent} target="_blank" rel="noreferrer">腾讯财经</a>。源最新日期：沪 {snapshot.sourceDates.sh}、深 {snapshot.sourceDates.sz}。采集 {snapshot.checks.requests} 次请求／{snapshot.checks.seconds.toFixed(2)} 秒；独立脚本，无大模型参与。</p>{(p.sh.repayInferred||p.sz.repayInferred)&&<p>所选日使用交易所备用模式，偿还额由前日余额、买入和当日余额推算，净买入反映负债变化。深市按官方公布精度；CSV 保留沪市偿还原值及推算标记，供核对差异。</p>}{marketDate&&snapshot.asOf<marketDate&&<p>行情 {marketDate}；融资最新完整数据 {snapshot.asOf}。融资沪深按共同统计日合并，交易所发布可能晚于行情。</p>}</>}</SectionInfo><MarginDownload/><button className="data-export icon-only" onClick={refresh} disabled={loading} aria-label="刷新融资数据"><RefreshCw size={14} className={loading?"spinning":""}/></button></div></div>
     {p&&snapshot?<><div className="margin-session"><strong>融资统计 · {p.date}</strong><span>{snapshot.asOf!==p.date&&<>最新完整数据 {snapshot.asOf} · </>}{points.length} 日历史</span></div>
       {snapshot.collection?.state==="pending"&&<p className="fine margin-date-note" role="status">数据源暂时不可达，自动补采中；当前保留 {snapshot.asOf} 已核验数据。最近尝试：{new Date(snapshot.collection.checkedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})}（北京时间）。</p>}

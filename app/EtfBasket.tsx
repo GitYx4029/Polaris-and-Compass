@@ -18,8 +18,10 @@ import {basketSum,basketAdjustments} from '@/lib/etfBasket';
 const number=(v:number,d=2)=>v.toLocaleString('zh-CN',{minimumFractionDigits:d,maximumFractionDigits:d});
 const amount=(v:number|null)=>v===null?'—':`${v>0?'+':''}${number(v/1e8)}`;
 export default function EtfBasket({active=true}:{active?:boolean}){
- const {data,error,loading,refresh,group,setGroup,points:all,focus}=useBasket();
- const {date}=useObservation();
+ const {data,summary,error,loading:summaryLoading,historyLoading,refresh,ensureHistory,group,setGroup,points:all,focus}=useBasket();
+ const loading=summaryLoading||historyLoading;
+ const {date,view:workspace}=useObservation();
+ useEffect(()=>{if(active&&workspace==='etf'&&location.hash!=='#etf-inflows')void ensureHistory().catch(()=>{});},[active,workspace,ensureHistory,summary]);
  const [window,setWindow]=useUrlState<string>('basketRange','1y',rangeKeys),[start,setStart]=useUrlState<string>('basketStart','',undefined,true),[end,setEnd]=useUrlState<string>('basketEnd','',undefined,true);
  const downloadMenu=useRef<HTMLDetailsElement>(null);
  const [view,setView]=useState<'trend'|'comparison'|'table'>('trend'),[chartMode,setChartMode]=useState<'flow'|'scale'>('flow'),[tableMode,setTableMode]=useState<BasketTableMode>('funds'),[category,setCategory]=useState('全部指数');

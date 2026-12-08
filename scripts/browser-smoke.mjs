@@ -25,11 +25,11 @@ const record=name=>{checks.push(name);console.log(`verified: ${name}`);};
 const pageErrors=[];
 try{
   const context=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true});
-  let offlineData=false,requests=0;
+  let offlineData=false,requests=0;const fullRequests=[];
   await context.route('**/*',async route=>{
     const requestUrl=new URL(route.request().url());
     if(requestUrl.pathname.includes('/data/')&&requestUrl.hostname===new URL(url).hostname){
-      requests++;if(offlineData)return route.abort();return route.continue();
+      requests++;if(/\/(etf-basket|margin)\.json$/.test(requestUrl.pathname))fullRequests.push(requestUrl.pathname);if(offlineData)return route.abort();return route.continue();
     }
     if(requestUrl.hostname===new URL(url).hostname)return route.continue();
     // Simulate a slow independent source and unavailable live quotes. Published
@@ -43,9 +43,15 @@ try{
   const started=Date.now();await page.goto(url,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>/\d/.test(document.querySelector('.metric.primary .big')?.textContent??''));
   assert(Date.now()-started<3000,'Slow independent service held up the first verified market data');
-  await page.waitForFunction(()=>Boolean(localStorage.getItem('polaris-market-v1')&&localStorage.getItem('polaris-margin-v1')&&localStorage.getItem('polaris-basket-v1')&&localStorage.getItem('polaris-etf-flows-v1')));
-  record('cold first visit renders all four verified same-origin snapshots before the slow service');
+  await page.waitForFunction(()=>Boolean(localStorage.getItem('polaris-market-v1')&&localStorage.getItem('polaris-margin-v1-summary')&&localStorage.getItem('polaris-basket-v1-summary')&&localStorage.getItem('polaris-etf-flows-v1')));
+  assert.deepEqual(fullRequests,[],'A cold overview must not download complete ETF or financing history');
+  record('cold first visit renders verified summaries without downloading either full archive');
   assert(requests<=8,`Unexpected snapshot fan-out: ${requests}`);
+  const rawEvent=page.waitForEvent('download');await page.getByRole('button',{name:'下载当日ETF原始数据',exact:true}).click();
+  const raw=await rawEvent;assert.match(raw.suggestedFilename(),/\.csv$/);assert(fullRequests.some(p=>p.endsWith('/etf-basket.json')));
+  const financeEvent=page.waitForEvent('download');await page.getByRole('button',{name:'下载融资净买入历史 CSV',exact:true}).click();
+  const financeCsv=await financeEvent;assert.match(financeCsv.suggestedFilename(),/\.csv$/);assert(fullRequests.some(p=>p.endsWith('/margin.json')));
+  record('overview raw-data downloads load the full verified archives on demand');
   for(const width of [390,340]){
     await page.setViewportSize({width,height:844});
     for(const tab of ['today','market','etf','finance','resources']){
@@ -53,6 +59,19 @@ try{
       assert.equal(await page.locator(`#tab-${tab}`).getAttribute('aria-selected'),'true');
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),`${width}px ${tab} overflows`);
       const bounds=await page.locator(`#tab-${tab}`).boundingBox();assert(bounds.y>=0&&bounds.y+bounds.height<=845,'Bottom navigation is obscured');
+      if(tab==='today'){
+        const grid=page.locator('#overview-periods .period-grid');
+        assert(await grid.evaluate(e=>e.scrollWidth<=e.clientWidth+1),`Period values require horizontal scrolling: ${JSON.stringify(await grid.evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth,cells:[...e.children].map(c=>({width:c.clientWidth,scroll:c.scrollWidth,text:c.textContent}))})))}`);
+        const cells=await grid.locator(':scope > div').evaluateAll(es=>es.map(e=>e.getBoundingClientRect().top));
+        assert.equal(cells.filter(y=>Math.abs(y-cells[0])<2).length,3,'Mobile period values should wrap three per row');
+      }
+      if(tab==='resources'){
+        for(const id of ['guide-daily','guide-rolling','guide-heat','margin-reference','guide-etf-basket']){
+          const box=await page.locator(`#${id}>summary`).boundingBox();
+          assert(box&&box.y>=0&&box.y+box.height<775,`${width}px reference topic ${id} is outside the first screen: ${JSON.stringify(box)}`);
+        }
+      }
+      if(tab==='finance')assert.equal(await page.getByRole('heading',{name:'融资与杠杆',exact:true}).count(),0,'Repeated financing heading');
     }
   }
   record('five views fit 340px and 390px with reachable bottom navigation');
@@ -91,7 +110,7 @@ try{
   if(process.env.SMOKE_URL){
     await context.unroute('**/*');
     await page.goto(url,{waitUntil:'domcontentloaded'});
-    const live=await page.evaluate(async()=>Promise.all(['market-snapshot','margin','etf-basket','etf-flows'].map(async name=>{
+    const live=await page.evaluate(async()=>Promise.all(['market-snapshot','margin','etf-basket','etf-flows','etf-basket-summary','margin-summary'].map(async name=>{
       const response=await fetch(`https://a-share-pulse-lxy-0924.reagan-park-6434.chatgpt.site/api/data/${name}.json`,{cache:'no-store',signal:AbortSignal.timeout(15000)});
       if(!response.ok)throw Error(`${name}: HTTP ${response.status}`);
       const data=await response.json();return {name,asOf:data.asOf,generatedAt:data.generatedAt};
