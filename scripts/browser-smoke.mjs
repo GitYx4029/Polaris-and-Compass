@@ -24,9 +24,9 @@ const failures=[],checks=[];
 const record=name=>{checks.push(name);console.log(`verified: ${name}`);};
 const pageErrors=[];
 try{
-  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,acceptDownloads:true});
+  const context=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true});
   let offlineData=false,requests=0;const fullRequests=[];
-  await context.route('**/*',async route=>{
+  const dataRoute=async route=>{
     const requestUrl=new URL(route.request().url());
     if(requestUrl.pathname.includes('/data/')&&requestUrl.hostname===new URL(url).hostname){
       requests++;if(/\/(etf-basket|margin)\.json$/.test(requestUrl.pathname))fullRequests.push(requestUrl.pathname);if(offlineData)return route.abort();return route.continue();
@@ -38,7 +38,8 @@ try{
       await new Promise(resolve=>setTimeout(resolve,3000));return route.fulfill({status:403,headers:{'Access-Control-Allow-Origin':'*'},body:''}).catch(()=>{});
     }
     return route.abort();
-  });
+  };
+  await context.route('**/*',dataRoute);
   const page=await context.newPage();page.on('pageerror',error=>pageErrors.push(String(error)));
   const started=Date.now();await page.goto(url,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>/\d/.test(document.querySelector('.metric.primary .big')?.textContent??''));
@@ -91,10 +92,10 @@ try{
   await page.locator('#tab-etf').click();await checkLocalFocus('#etf-basket','选择ETF篮子交易日','ETF每日净申赎与区间累计');
   const basketArea=page.locator('#etf-basket');
   assert.equal(await basketArea.locator('.chart-focus-readout').count(),0,'Redundant ETF readout is still visible');
-  const checkBasketScale=async()=>{
-    const tip=basketArea.getByRole('tooltip');await tip.waitFor();
+  const checkBasketScale=async(targetPage=page)=>{
+    const tip=targetPage.locator('#etf-basket').getByRole('tooltip');await tip.waitFor();
     const selected=(await tip.locator(':scope>strong').innerText()).slice(0,10);
-    const expected=await page.evaluate(date=>{
+    const expected=await targetPage.evaluate(date=>{
       const data=JSON.parse(localStorage.getItem('polaris-basket-v1')),group=document.querySelector('[aria-label="选择ETF观察组"]').value;
       const row=data.rows.find(r=>r[0]===date);if(!row)return null;
       let sum=0,count=0;
@@ -111,12 +112,20 @@ try{
   const basketPlot=basketArea.getByRole('img',{name:'ETF每日净申赎与区间累计',exact:true});
   await basketPlot.hover({position:{x:100,y:90}});await checkBasketScale();
   assert.equal(await basketPlot.locator('path[data-series]').count(),1,'Tooltip-only scale changed the plotted series');
-  const beforeTouch=await page.getByLabel('统一观察日期').inputValue();
-  await basketPlot.scrollIntoViewIfNeeded();const touchBox=await basketPlot.boundingBox();
-  await page.touchscreen.tap(touchBox.x+touchBox.width*.55,touchBox.y+80);await checkBasketScale();
-  await basketArea.getByRole('button',{name:'以此日查看全页',exact:true}).waitFor();
-  assert.equal(await page.getByLabel('统一观察日期').inputValue(),beforeTouch,'Touching the ETF chart changed the whole page');
-  await basketArea.getByRole('button',{name:'解除锁定',exact:true}).click();
+  const mobileContext=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,storageState:await context.storageState()});
+  await mobileContext.route('**/*',dataRoute);const mobile=await mobileContext.newPage();mobile.on('pageerror',error=>pageErrors.push(String(error)));
+  await mobile.goto(`${url}#basket-trend`,{waitUntil:'domcontentloaded'});
+  const mobileArea=mobile.locator('#etf-basket'),mobilePlot=mobileArea.getByRole('img',{name:'ETF每日净申赎与区间累计',exact:true});
+  await mobilePlot.waitFor();await mobilePlot.scrollIntoViewIfNeeded();
+  const beforeTouch=await mobile.getByLabel('统一观察日期').inputValue(),touchBox=await mobilePlot.boundingBox();
+  await mobile.touchscreen.tap(touchBox.x+touchBox.width*.55,touchBox.y+80);await checkBasketScale(mobile);
+  await mobileArea.getByRole('button',{name:'以此日查看全页',exact:true}).waitFor();
+  assert.equal(await mobile.getByLabel('统一观察日期').inputValue(),beforeTouch,'Touching the ETF chart changed the whole page');
+  await mobileArea.getByRole('button',{name:'解除锁定',exact:true}).click();
+  const mobileSlider=mobileArea.getByLabel('选择ETF篮子交易日',{exact:true});await mobileSlider.focus();await mobileSlider.press('ArrowLeft');await checkBasketScale(mobile);
+  assert.equal(await mobile.getByLabel('统一观察日期').inputValue(),beforeTouch,'Moving the ETF slider changed the whole page');
+  assert.equal(await mobileArea.locator('.chart-focus-readout').count(),0);
+  await mobileContext.close();
   await basketArea.getByRole('button',{name:'基金总规模',exact:true}).click();
   await basketArea.getByRole('img',{name:'ETF篮子基金总规模趋势',exact:true}).hover({position:{x:100,y:90}});await checkBasketScale();
   await basketArea.getByRole('button',{name:'净申赎与累计',exact:true}).click();
