@@ -406,8 +406,9 @@ function Dashboard() {
           storageSet(retryKey,String(Date.now()+15*60_000));
           if(id===requestId.current)setResult(mergeRecovery(shown,combined));
         }
-      }catch{
+      }catch(error){
         storageSet(retryKey,String(Date.now()+15*60_000));
+        if(diagnostic)console.warn('[market detail check failed]',error);
       }
     }
     catch{if(id===requestId.current)setError("行情暂不可用，请稍后重试。");}
