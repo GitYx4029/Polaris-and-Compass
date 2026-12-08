@@ -2,7 +2,7 @@
 import useUrlState from './useUrlState';
 import {rangeKeys} from '@/lib/observationUrl';
 
-import {useMemo,useState,type CSSProperties} from 'react';
+import {useEffect,useMemo,useState,type CSSProperties} from 'react';
 import type {Day} from '@/lib/market';
 import {useObservation} from './ObservationContext';
 import {useBasket} from './BasketData';
@@ -18,8 +18,13 @@ export default function OverviewChart({days,provisional,onDownload}:{days:Day[];
   const {date,selectDate}=useObservation(),basket=useBasket(),margin=useMargin();
   const [period,setPeriod]=useUrlState<string>('overviewRange','3m',rangeKeys),[mode,setMode]=useState<'baseline'|'basket'|'margin'>('baseline'),[hover,setHover]=useState<number|null>(null);
   const selection=selectChartRange(days,period),pts=selection.points;
-  const basketByDate=useMemo(()=>new Map(basket.points.map(p=>[p.date,p.net])),[basket.points]);
-  const marginByDate=useMemo(()=>new Map(margin.points.map(p=>[p.date,p.net])),[margin.points]);
+  useEffect(()=>{
+    if(!['6m','1y','3y','all'].includes(period))return;
+    if(mode==='basket')void basket.ensureHistory().catch(()=>{});
+    if(mode==='margin')void margin.ensureHistory().catch(()=>{});
+  },[period,mode,basket.ensureHistory,margin.ensureHistory,basket.summary,margin.summary]);
+  const basketByDate=useMemo(()=>new Map([...basket.points,...(basket.summary?.groups[basket.group].points??[])].map(p=>[p.date,p.net])),[basket.points,basket.summary,basket.group]);
+  const marginByDate=useMemo(()=>new Map([...margin.points,...(margin.summary?.points??[])].map(p=>[p.date,p.net])),[margin.points,margin.summary]);
   const valueAt=(d:string)=>mode==='basket'?basketByDate.get(d):marginByDate.get(d);
   const selected=nearestObservationIndex(pts,date),active=hover??selected,focus=pts[active],flowLabel=mode==='basket'?'宽基ETF净申赎':'融资净买入';
   return <section id="overview-trend" className="panel overview-chart"><div className="panel-header"><h3>成交与资金观察</h3><div className="flow-actions"><button className="data-export" onClick={onDownload} disabled={!days.length}>下载成交历史</button>{mode!=='baseline'&&<button className="data-export" disabled={!pts.length} onClick={()=>downloadCsv(`成交资金联动_${pts[0]?.date}_${pts.at(-1)?.date}`,['交易日','沪深成交额(亿元)','20日均额(亿元)','关联指标','净申赎或净买入(元)','ETF观察组','ETF观察池版本','ETF核验时间UTC','融资核验时间UTC'],pts.map(p=>[p.date,p.total,p.date===provisional?null:p.avg20,mode==='basket'?'关联宽基ETF净申赎估算':'融资净买入',valueAt(p.date),mode==='basket'?basket.group:'',basket.data?.poolVersion,basket.data?.generatedAt,margin.snapshot?.generatedAt]))}>下载联动数据</button>}<SectionInfo label="成交与资金观察"><p>选择交易日可同步全页数据。线图为沪深成交额和20日均额；关联指标以柱图叠加，共用日期，采用独立纵轴。</p><p>缺失记录留空，盘中不计算完整20日均额。关联宽基ETF是所选观察池的全市场净申赎估算，不能据此断定国家队当天买卖；融资按沪深共同统计日展示。</p></SectionInfo></div></div>

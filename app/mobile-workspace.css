@@ -114,3 +114,41 @@
   .dashboard-layout .quote-compact .quote-expand { min-height: 40px; padding-inline: 8px; }
   .dashboard-layout .etf-key-metrics button { min-width: 36px; min-height: 36px; }
 }
+
+/* All reference topics are visible before choosing a detailed explanation. */
+.dashboard-layout .guide-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:row;grid-auto-columns:auto;overflow:visible;gap:10px}
+.dashboard-layout .guide-groups>.guide-block[open]{grid-column:1/-1}
+.dashboard-layout .guide-groups>.guide-block>summary{min-height:0;padding-right:18px;display:grid;gap:3px}
+.dashboard-layout .guide-groups>.guide-block>summary h4{font-size:18px;margin:0;line-height:1.35}
+.dashboard-layout .guide-groups>.guide-block>summary .guide-index{font-size:14px;line-height:1.4}
+.dashboard-layout .guide-groups>.guide-block>summary .fold-hint{display:none}
+.dashboard-layout .reference-section-label{font-size:13px;margin:6px 0 10px;color:var(--view-muted)}
+.dashboard-layout .reference-credit{font-size:13px;margin:0 0 4px}
+.panel-date{font-size:14px;color:var(--view-muted);margin:0}
+@media(max-width:650px){
+ .dashboard-layout #reference{padding:12px}
+ .dashboard-layout #reference>.panel-header{margin-bottom:5px}
+ .dashboard-layout #reference>.panel-header h3{font-size:19px;line-height:1.3}
+ .dashboard-layout #reference .guide-groups{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .dashboard-layout #reference .guide-block{padding:9px 10px}
+ .dashboard-layout #reference .guide-block>summary{min-height:80px;padding-right:12px;gap:2px;align-content:start}
+ .dashboard-layout #reference .guide-block>summary h4{font-size:16px}
+ .dashboard-layout #reference .guide-block>summary .guide-index{font-size:14px}
+ .dashboard-layout #reference .guide-block:not([open]) .guide-current{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;line-height:1.4}
+ .dashboard-layout #reference>.guide-disclaimer{margin:8px 0;font-size:12px;line-height:1.45}
+}
+/* Multi-period values wrap instead of becoming a horizontal carousel. */
+.dashboard-layout .basket-periods .period-grid{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-flow:row;grid-auto-columns:auto;overflow:visible;padding-bottom:0}
+.dashboard-layout .basket-periods .period-grid>div{min-width:0;padding:9px 8px}
+.dashboard-layout .basket-periods .period-grid strong{font-size:20px}
+@media(max-width:650px){
+ .dashboard-layout .basket-periods .period-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .dashboard-layout .basket-periods .period-grid strong{font-size:clamp(16px,4.5vw,19px);letter-spacing:-.3px}
+ .dashboard-layout .basket-periods .period-grid>div>span{font-size:13px;gap:1px}
+ .dashboard-layout .basket-periods .period-raw-download{min-width:24px;min-height:28px;padding:2px}
+}
+@media(max-width:650px){
+ .dashboard-layout .chart-range{display:flex;flex-wrap:wrap;overflow:visible;gap:5px}
+ .dashboard-layout .chart-range>button{flex:1 0 calc(33.333% - 5px);min-width:0;min-height:36px;padding-inline:5px;text-align:center}
+ .dashboard-layout :is(.trend-explorer .chart-tabs,.etf-section-tabs,.basket-mode-tabs){flex-wrap:wrap;overflow:visible}
+}

@@ -8,6 +8,7 @@ import {validateMarketSnapshot} from '../lib/market.ts';
 import {validateMargin} from '../lib/margin.ts';
 import {validateBasket} from '../lib/etfBasket.ts';
 import {validEtfFlows} from '../lib/etfFlows.ts';
+import {validateBasketSummary,validateMarginSummary,createBasketSummary,createMarginSummary} from '../lib/snapshotSummary.ts';
 
 export const publicUrl='https://gityx4029.github.io/Polaris-and-Compass/';
 export const hasUnpublishedCode=files=>files.some(file=>!file.filename.startsWith('public/data/')&&!file.filename.startsWith('data/')&&!file.filename.startsWith('docs/')&&!['README.md','AGENTS.md'].includes(file.filename));
@@ -16,6 +17,8 @@ export const datasets={
   'margin.json':validateMargin,
   'etf-basket.json':validateBasket,
   'etf-flows.json':value=>assert(validEtfFlows(value),'ETF ranking validation failed'),
+  'etf-basket-summary.json':validateBasketSummary,
+  'margin-summary.json':validateMarginSummary,
 };
 
 export async function inspectDataset(name,expected,fetcher=fetch){
@@ -61,7 +64,9 @@ export async function inspectPublicSite(fetcher=fetch){
   assert(html.includes('大A观测助手'),'Unexpected public website');
   for(const tab of ['today','market','etf','finance','resources'])assert(html.includes(`id="tab-${tab}"`),`Missing tab: ${tab}`);
   const settled=await Promise.allSettled(Object.keys(datasets).map(async name=>{
-    const expected=JSON.parse(await fs.readFile(new URL(`../public/data/${name}`,import.meta.url),'utf8'));
+    const source=name.replace('-summary','');
+    const raw=JSON.parse(await fs.readFile(new URL(`../public/data/${source}`,import.meta.url),'utf8'));
+    const expected=name==='etf-basket-summary.json'?createBasketSummary(raw):name==='margin-summary.json'?createMarginSummary(raw):raw;
     return inspectDataset(name,expected,fetcher);
   }));
   const errors=settled.filter(r=>r.status==='rejected').map(r=>String(r.reason));

@@ -20,9 +20,9 @@ export function dataUrls(
   return [service, published];
 }
 
-export function isNewerSnapshot<T extends SnapshotMetadata>(candidate: T, current: T): boolean {
+export function isNewerSnapshot(candidate: SnapshotMetadata, current: SnapshotMetadata): boolean {
   const candidateTime=Date.parse(candidate.generatedAt),currentTime=Date.parse(current.generatedAt);
-  const statusTime=(value:T)=>Date.parse((value.collection as {checkedAt?:string})?.checkedAt??(value.pending as {checkedAt?:string})?.checkedAt??value.generatedAt);
+  const statusTime=(value:SnapshotMetadata)=>Date.parse((value.collection as {checkedAt?:string})?.checkedAt??(value.pending as {checkedAt?:string})?.checkedAt??value.generatedAt);
   return candidate.asOf > current.asOf ||
     (candidate.asOf === current.asOf && (candidateTime > currentTime ||
       (candidateTime===currentTime&&statusTime(candidate)>statusTime(current))));
