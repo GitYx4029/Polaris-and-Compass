@@ -1,6 +1,25 @@
 export type Day = { date: string; sh: number; sz: number; total: number; roll20?: number; avg20?: number; heat?: number };
 export type MarketRow = { date: string; sh: number | null; sz: number | null; failed?: boolean };
 
+export function validateMarketSnapshot(value:unknown):void {
+  const snapshot=value as {asOf:string;generatedAt:string;history:{date:string;sh:number;sz:number;star?:number;etf?:number;etfSh?:number;etfSz?:number}[]};
+  const today=new Date(Date.now()+8*3600_000).toISOString().slice(0,10);
+  const date=(s:string)=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
+  const positive=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v)&&v>0;
+  if(!snapshot||!Array.isArray(snapshot.history)||snapshot.history.length<20||!date(snapshot.asOf)||snapshot.asOf>today||snapshot.history.at(-1)?.date!==snapshot.asOf)
+    throw Error('快照交易日或历史范围异常');
+  if(!Number.isFinite(Date.parse(snapshot.generatedAt))||Date.parse(snapshot.generatedAt)>Date.now()+300_000)throw Error('快照核验时间异常');
+  let previous='';
+  for(const row of snapshot.history){
+    if(!date(row.date)||row.date<=previous||!positive(row.sh)||!positive(row.sz))throw Error('快照历史日期或成交额异常');
+    if(row.star!==undefined&&(!positive(row.star)||row.star>=row.sh))throw Error('科创板成交额口径异常');
+    if(row.etf!==undefined&&!positive(row.etf))throw Error('ETF成交额异常');
+    // Early, attributed daily reports provide only the total, never invent SH/SZ.
+    if((row.etfSh!==undefined||row.etfSz!==undefined)&&(!positive(row.etf)||!positive(row.etfSh)||!positive(row.etfSz)||Math.abs(row.etf-row.etfSh-row.etfSz)>.02))throw Error('沪深ETF分项与合计不一致');
+    previous=row.date;
+  }
+}
+
 // Tencent's index daily bar: [date, open, close, high, low, volume,
 // ..., amplitude, turnover (RMB 10,000), ...]. Its embedded qt quote
 // carries turnover in RMB yuan at field 35, including the current session.

@@ -31,7 +31,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - name: Check parser, rolling window and refresh schedule
         run: node --experimental-strip-types scripts/self-check.mjs
       - name: Check independent scheduler decisions
@@ -44,10 +44,8 @@ jobs:
         run: node scripts/etf-flows-self-check.mjs
       - name: Verify ETF latest and historical rankings
         run: node scripts/verify-etf-flows.mjs
-      - name: Check broad ETF basket calculations and ranges
-        run: node --experimental-strip-types --test scripts/etf-basket.test.mjs
-      - name: Check shared observation dates and multi-period sums
-        run: node --experimental-strip-types --test scripts/observation.test.mjs
+      - name: Check delivery, source failures, units, dates and chart windows
+        run: npm test
       - name: Verify committed snapshot consistency
         run: node scripts/verify-market.mjs
       - name: Record exact published source version
@@ -86,3 +84,9 @@ jobs:
           PAGES_URL: ${{ steps.deployment.outputs.page_url }}
           PAGES_EXPECTED_COMMIT: ${{ needs.build.outputs.source_commit }}
         run: node scripts/verify-pages.mjs
+      - run: npm ci --no-audit --no-fund
+      - name: Verify the actual public browser, data channels and exports
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
+          SMOKE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: npm run test:browser

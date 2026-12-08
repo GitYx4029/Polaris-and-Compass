@@ -18,10 +18,16 @@ export function WorkspaceDate({dates:marketDates}:{dates:string[]}){
     }
     return false;
   };
-  return <div className="workspace-date"><button aria-label="上一交易日" disabled={at<=0} onClick={()=>selectDate(dates[at-1])}><ChevronLeft size={18}/></button><label><span className="sr-only">统一观察日期</span><input aria-label="统一观察日期" type="date" min={dates[0]} max={dates.at(-1)} value={draft} onInput={e=>{setDraft(e.currentTarget.value);commit(e.currentTarget.value);}} onChange={e=>{setDraft(e.currentTarget.value);commit(e.currentTarget.value);}} onBlur={e=>{if(!commit(e.currentTarget.value))setDraft(value);}} onKeyDown={e=>{if(e.key==='Enter')commit(e.currentTarget.value);if(e.key==='Escape')setDraft(value);}}/></label><button aria-label="下一交易日" disabled={at>=dates.length-1} onClick={()=>selectDate(dates[at+1])}><ChevronRight size={18}/></button><button className="date-latest" aria-pressed={date===null} onClick={()=>selectDate(null)}>最新</button></div>;
+  return <div className="workspace-date"><button aria-label="上一交易日" disabled={at<=0} onClick={()=>selectDate(dates[at-1])}><ChevronLeft size={18}/></button><label><span className="sr-only">统一观察日期</span><input aria-label="统一观察日期" type="date" min={dates[0]} max={dates.at(-1)} value={draft} onInput={e=>{setDraft(e.currentTarget.value);commit(e.currentTarget.value);}} onChange={e=>{setDraft(e.currentTarget.value);commit(e.currentTarget.value);}} onBlur={e=>{if(!commit(e.currentTarget.value))setDraft(value);}} onKeyDown={e=>{if(e.key==='Enter')commit(e.currentTarget.value);if(e.key==='Escape')setDraft(value);}}/></label><button aria-label="下一交易日" disabled={at>=dates.length-1} onClick={()=>selectDate(dates[at+1])}><ChevronRight size={18}/></button><button className="date-latest" aria-pressed={date===null||value===dates.at(-1)} onClick={()=>selectDate(null)}>最新</button></div>;
 }
 export function WorkspaceRefresh({onRefresh,loading}:{onRefresh:()=>Promise<void>;loading:boolean}){
-  const basket=useBasket(),margin=useMargin(),busy=loading||basket.loading||margin.loading;
+  const basket=useBasket(),margin=useMargin(),[flowsLoading,setFlowsLoading]=useState(false),
+    busy=loading||basket.loading||margin.loading||flowsLoading;
+  useEffect(()=>{
+    const status=(event:Event)=>setFlowsLoading(Boolean((event as CustomEvent<boolean>).detail));
+    document.addEventListener('polaris:etf-flows-status',status);
+    return()=>document.removeEventListener('polaris:etf-flows-status',status);
+  },[]);
   return <button onClick={()=>{void onRefresh();void basket.refresh();margin.refresh();document.dispatchEvent(new Event('polaris:refresh'));}} disabled={busy} aria-label="刷新全部观测数据"><RefreshCw size={17} className={busy?'spinning':''}/><span className="refresh-label">刷新</span></button>;
 }
 export default function WorkspaceNav({marketDate,phase,marketLoading}:{marketDate?:string;phase:string;marketLoading:boolean}){

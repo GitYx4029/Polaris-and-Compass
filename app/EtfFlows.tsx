@@ -1,22 +1,14 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {Download,RefreshCw} from "lucide-react";
-import {dataUrls} from "@/lib/dataDelivery";
+import {isNewerSnapshot,readCachedSnapshot,readVerifiedSnapshot,writeCachedSnapshot} from "@/lib/dataDelivery";
 import {useObservation} from "./ObservationContext";
 import {asOfIndex} from "@/lib/observation";
 import SectionInfo from './SectionInfo';
 import {navigationGroups} from "@/lib/navigation";
-import {validEtfFlows,type EtfFlowSnapshot,type EtfFlowRow} from "@/lib/etfFlows";
+import {startSnapshotPolling} from '@/lib/refreshPolicy';
+import {validEtfFlows,parseEtfFlowArchive,type EtfFlowArchive,type EtfFlowSnapshot,type EtfFlowRow} from "@/lib/etfFlows";
 
-async function readFile(name:string):Promise<unknown>{
-  for(const url of dataUrls(name)){
-    try{
-      const response=await fetch(`${url}?t=${Date.now()}`,{cache:"no-store",signal:AbortSignal.timeout(7000)});
-      if(response.ok)return await response.json();
-    }catch{/* Keep the previously verified data visible. */}
-  }
-  throw new Error("ETF 榜单暂时无法读取");
-}
 const number=(value:number)=>value.toLocaleString("zh-CN",{minimumFractionDigits:2,maximumFractionDigits:2});
 function saveCsv(snapshots:EtfFlowSnapshot[],row?:EtfFlowRow){
   const field=(value:string|number|boolean)=>`"${String(value).replace(/"/g,'""')}"`;
@@ -36,42 +28,61 @@ export default function EtfFlows({refreshKey,marketDate}:{refreshKey?:string;mar
   const [archive,setArchive]=useState<EtfFlowSnapshot[]|null>(null);
   const snapshot=date&&latestSnapshot&&date<latestSnapshot.asOf
     ?archive?.[asOfIndex((archive??[]).map(s=>({date:s.asOf})),date)]??null:latestSnapshot;
-  const [loading,setLoading]=useState(true),[error,setError]=useState("");
+  const [loading,setLoading]=useState(true),[archiveLoading,setArchiveLoading]=useState(false),[error,setError]=useState("");
   const [expanded,setExpanded]=useState(false),[downloading,setDownloading]=useState(false);
+  const archivePending=Boolean(date&&latestSnapshot&&date<latestSnapshot.asOf&&!archive&&!error);
+  useEffect(()=>{
+    document.dispatchEvent(new CustomEvent('polaris:etf-flows-status',{detail:loading||archiveLoading}));
+  },[loading,archiveLoading]);
+  useEffect(()=>()=>{document.dispatchEvent(new CustomEvent('polaris:etf-flows-status',{detail:false}));},[]);
   const refresh=useCallback(async(signal?:AbortSignal)=>{
     setLoading(true);
+    const cached=readCachedSnapshot<EtfFlowSnapshot>("polaris-etf-flows-v1",value=>{
+      if(!validEtfFlows(value))throw Error("ETF 榜单缓存未通过核验");
+    });
+    if(cached)setSnapshot(previous=>!previous||!isNewerSnapshot(previous,cached)?cached:previous);
     try{
-      const value=await readFile("etf-flows.json");
-      if(!validEtfFlows(value))throw new Error("ETF 榜单未通过日期、排名与成交额校验");
+      const result=await readVerifiedSnapshot<EtfFlowSnapshot>("etf-flows.json",value=>{
+        if(!validEtfFlows(value))throw Error("ETF 榜单未通过日期、排名与成交额校验");
+      },{cached,signal,timeoutMs:7000,onVerified:next=>{
+        setSnapshot(previous=>!previous||!isNewerSnapshot(previous,next.data)?next.data:previous);
+        if(next.source!=="cache")writeCachedSnapshot("polaris-etf-flows-v1",next.data);
+      }});
       if(!signal?.aborted){
-        setSnapshot(previous=>!previous||value.asOf>previous.asOf||
-          (value.asOf===previous.asOf&&value.generatedAt>=previous.generatedAt)?value:previous);
-        setError("");
+        setSnapshot(previous=>!previous||!isNewerSnapshot(previous,result.data)?result.data:previous);
+        if(result.source!=="cache")writeCachedSnapshot("polaris-etf-flows-v1",result.data);
+        setError(result.stale?"榜单当前为本机已核验缓存，最新发布状态待确认。":"");
       }
     }catch(e){if(!signal?.aborted)setError(e instanceof Error?e.message:"ETF 榜单获取失败");}
     finally{if(!signal?.aborted)setLoading(false);}
   },[]);
   useEffect(()=>{const controller=new AbortController();void refresh(controller.signal);
     const again=()=>{setArchive(null);void refresh(controller.signal);};document.addEventListener("polaris:refresh",again);
-    const timer=setInterval(()=>{if(!document.hidden)void refresh(controller.signal);},300000);
-    return()=>{controller.abort();clearInterval(timer);document.removeEventListener("polaris:refresh",again);};},[refresh,refreshKey]);
+    const stop=startSnapshotPolling(()=>refresh(controller.signal));
+    return()=>{controller.abort();stop();document.removeEventListener("polaris:refresh",again);};},[refresh]);
   useEffect(()=>{setArchive(null);},[latestSnapshot?.asOf]);
   const archiveRequest=useRef<Promise<EtfFlowSnapshot[]>|null>(null);
   const readArchive=useCallback(()=>{
-    if(!archiveRequest.current)archiveRequest.current=readFile("etf-flows-history.json").then(value=>{
-      const a=value as {schemaVersion:number;sessions:unknown[]};
-      if(a.schemaVersion!==1||!Array.isArray(a.sessions)||!a.sessions.length||!a.sessions.every(validEtfFlows))throw Error("历史榜单未通过核验");
-      const sessions=a.sessions as EtfFlowSnapshot[];
-      if(sessions.some((s,i)=>i>0&&s.asOf<=sessions[i-1].asOf))throw Error("历史榜单日期顺序异常");
-      return sessions;
-    }).finally(()=>{archiveRequest.current=null;});
+    if(!archiveRequest.current){
+      const key='polaris-etf-archive-v1';
+      const validate=(value:unknown)=>{
+        const parsed=parseEtfFlowArchive(value),metadata=value as EtfFlowArchive;
+        if(parsed.asOf!==metadata.asOf||parsed.generatedAt!==metadata.generatedAt)throw Error('历史榜单缓存日期不一致');
+      };
+      archiveRequest.current=readVerifiedSnapshot<EtfFlowArchive>('etf-flows-history.json',validate,{
+        cached:readCachedSnapshot<EtfFlowArchive>(key,validate),normalize:parseEtfFlowArchive,
+        onVerified:next=>{setArchive(next.data.sessions);if(next.source!=='cache')writeCachedSnapshot(key,next.data);},
+      }).then(result=>result.data.sessions).finally(()=>{archiveRequest.current=null;});
+    }
     return archiveRequest.current;
   },[]);
   useEffect(()=>{
     if(!date||!latestSnapshot||date>=latestSnapshot.asOf||archive)return;
     let alive=true;
-    void readArchive().then(sessions=>{if(alive){setArchive(sessions);setError("");}}).catch(()=>{if(alive)setError("所选日前的榜单暂不可用；不以之后的榜单代替。");});
-    return()=>{alive=false;};
+    setArchiveLoading(true);
+    void readArchive().then(sessions=>{if(alive){setArchive(sessions);setError("");}}).catch(()=>{if(alive)setError("所选日前的榜单暂不可用；不以之后的榜单代替。");})
+      .finally(()=>{if(alive)setArchiveLoading(false);});
+    return()=>{alive=false;setArchiveLoading(false);};
   },[date,latestSnapshot,archive,readArchive]);
   const downloadArchive=async()=>{
     if(!snapshot)return;setDownloading(true);
@@ -97,7 +108,7 @@ export default function EtfFlows({refreshKey,marketDate}:{refreshKey?:string;mar
           <td className="flow-download"><button className="data-export icon-only" title={`下载 ${row.code} 本期数据`} aria-label={`下载 ${row.name} 数据`} onClick={()=>saveCsv([snapshot],row)}><Download size={13}/></button></td></tr>)}</tbody></table>
       <button className="flow-mobile-more" aria-expanded={expanded} aria-controls="etf-ranking-rows" onClick={()=>setExpanded(!expanded)}>{expanded?"收起明细":`展开全部 ${snapshot.rows.length} 只 ETF`}</button>
 
-    </>:<p className="empty">{loading?"正在读取已核验 ETF 榜单…":date?`所选 ${date} 暂无已核验榜单，不使用未来数据。`:"ETF 榜单暂缺，请稍后刷新"}</p>}
+    </>:<p className="empty">{loading||archiveLoading||archivePending?"正在读取已核验 ETF 榜单…":date?`所选 ${date} 暂无已核验榜单，不使用未来数据。`:"ETF 榜单暂缺，请稍后刷新"}</p>}
     {error&&<p className="fine" role="status">{error}{snapshot?"；保留上次核验结果。":"。"}</p>}
   </section>;
 }

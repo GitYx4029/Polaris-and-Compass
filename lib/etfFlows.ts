@@ -24,3 +24,13 @@ export function validEtfFlows(value:unknown):value is EtfFlowSnapshot{
     previous=row.netInflowYi;seen.add(row.code);return true;
   });
 }
+export type EtfFlowArchive = {schemaVersion:1;sessions:EtfFlowSnapshot[];asOf:string;generatedAt:string};
+export function parseEtfFlowArchive(value:unknown):EtfFlowArchive {
+  const archive=value as {schemaVersion?:number;sessions?:unknown[]}|null;
+  if(archive?.schemaVersion!==1||!Array.isArray(archive.sessions)||!archive.sessions.length||!archive.sessions.every(validEtfFlows))
+    throw Error('历史榜单未通过核验');
+  const sessions=archive.sessions as EtfFlowSnapshot[];
+  if(sessions.some((s,i)=>i>0&&s.asOf<=sessions[i-1].asOf))throw Error('历史榜单日期顺序异常');
+  const last=sessions.at(-1)!;
+  return {schemaVersion:1,sessions,asOf:last.asOf,generatedAt:last.generatedAt};
+}

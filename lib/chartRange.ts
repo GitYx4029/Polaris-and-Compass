@@ -5,7 +5,7 @@ export const chartPeriods = [
   {key:'6m',label:'近半年',months:6},
   {key:'1y',label:'近1年',months:12},
   {key:'3y',label:'近3年',months:36},
-  {key:'all',label:'全部历史',months:0},
+  {key:'all',label:'已归档全部',months:0},
 ] as const;
 
 export function calendarMonthsBefore(end:string,months:number):string {
@@ -20,7 +20,7 @@ export function calendarMonthsBefore(end:string,months:number):string {
 export type ChartWindow<T>={points:T[];start?:string;end?:string;label:string;partial:boolean};
 export function selectChartRange<T extends {date:string}>(rows:readonly T[],key:string,start?:string,end?:string):ChartWindow<T> {
   const period=chartPeriods.find(p=>p.key===key),last=end??rows.at(-1)?.date;
-  const label=key==='custom'?'自选区间':key==='10d'?'近10日':period?.label??'全部历史';
+  const label=key==='custom'?'自选区间':key==='10d'?'近10日':period?.label??'已归档全部';
   if(!last)return {points:[],start,end:last,label,partial:false};
   const first=start??(period?.months?calendarMonthsBefore(last,period.months):rows[0]?.date);
   let points=rows.filter(p=>(!first||p.date>=first)&&p.date<=last);

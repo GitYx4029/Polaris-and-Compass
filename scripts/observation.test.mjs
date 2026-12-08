@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {asOfIndex,strictSum,stageValues,stageWindows} from '../lib/observation.ts';
+import {asOfIndex,nearestObservationIndex,strictSum,stageValues,stageWindows} from '../lib/observation.ts';
 import {calendarMonthsBefore,selectChartRange,chartPeriods} from '../lib/chartRange.ts';
 import {basketRange} from '../lib/etfBasket.ts';
 import {turnoverComparison,seriesPath,axisBounds} from '../lib/chartSeries.ts';
@@ -13,6 +13,14 @@ test('date selection never returns a future observation and handles dates before
   const saturday='2025-11-08',at=asOfIndex(rows,saturday);
   assert.equal(rows[at].date,'2025-11-07');assert.equal(asOfIndex([],saturday),-1);
   assert.equal(asOfIndex(rows),rows.length-1);
+});
+test('chart focus clamps an out-of-window global date to a real observation',()=>{
+  const window=rows.slice(50,60);
+  assert.equal(nearestObservationIndex(window,'2020-01-01'),0);
+  assert.equal(nearestObservationIndex(window,'2030-01-01'),window.length-1);
+  assert.equal(nearestObservationIndex(window,window[4].date),4);
+  assert.equal(nearestObservationIndex(window),window.length-1);
+  assert.equal(nearestObservationIndex([],window[0].date),-1);
 });
 test('fixed stage windows count trading records and require full coverage',()=>{
   const p=stageValues(rows,rows[24].date,r=>r.value);

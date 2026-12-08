@@ -1,6 +1,9 @@
 "use client";
+import useUrlState from './useUrlState';
+import {rangeKeys} from '@/lib/observationUrl';
+
 import {createContext,useContext,useEffect,useMemo,useState,type CSSProperties,type ReactNode} from "react";
-import {dataUrls} from "@/lib/dataDelivery";
+import {isNewerSnapshot,readCachedSnapshot,readVerifiedSnapshot,writeCachedSnapshot} from "@/lib/dataDelivery";
 import {Download,RefreshCw} from "lucide-react";
 import {asOfIndex} from '@/lib/observation';
 import {useObservation} from './ObservationContext';
@@ -8,6 +11,7 @@ import {selectChartRange} from '@/lib/chartRange';
 import ChartRange,{RangeCoverage} from './ChartRange';
 import TimeSeriesPlot from './TimeSeriesPlot';
 import SectionInfo from './SectionInfo';
+import {startSnapshotPolling} from '@/lib/refreshPolicy';
 import {validateMargin,marginSeries,marginLadder,ladderLabels,marginSources,marginResearch,
   type MarginSnapshot,type MarginPoint,type LadderKey} from "@/lib/margin";
 
@@ -26,22 +30,31 @@ export function MarginProvider({children,marketDate}:{children:ReactNode;marketD
   const [ladderKey,setLadderKey]=useState<LadderKey>("intensity20");
   useEffect(()=>{
     const controller=new AbortController();let alive=true;
-    if(!snapshot)try{const cached=JSON.parse(localStorage.getItem("polaris-margin-v1")??"null");validateMargin(cached);setSnapshot(cached);}catch{/* Read verified network data. */}
+    const cached=readCachedSnapshot<MarginSnapshot>("polaris-margin-v1",value=>validateMargin(value));
+    if(!snapshot&&cached)setSnapshot(cached);
     const run=async()=>{
-      setLoading(true);let success=false;
-      for(const url of dataUrls("margin.json"))try{
-        const result=await fetch(`${url}?v=${Math.floor(Date.now()/60000)}`,{cache:"no-store",
-          signal:AbortSignal.any([controller.signal,AbortSignal.timeout(6000)])});
-        if(!result.ok)throw Error(`HTTP ${result.status}`);
-        const next:unknown=await result.json();validateMargin(next);
-        if(alive){setSnapshot(prev=>!prev||next.asOf>prev.asOf||next.asOf===prev.asOf&&next.generatedAt>=prev.generatedAt?next:prev);setError("");
-          try{const old=JSON.parse(localStorage.getItem("polaris-margin-v1")??"null");if(!old||next.asOf>=old.asOf)localStorage.setItem("polaris-margin-v1",JSON.stringify(next));}catch{/* Storage quota does not block reading. */}}
-        success=true;break;
-      }catch{if(controller.signal.aborted)return;}
-      if(alive){setLoading(false);if(!success)setError("融资数据暂时无法读取；保留已核验记录，请稍后刷新。");}
+      setLoading(true);
+      const cachedNow=snapshot??readCachedSnapshot<MarginSnapshot>("polaris-margin-v1",value=>validateMargin(value));
+      try{
+        const result=await readVerifiedSnapshot<MarginSnapshot>("margin.json",value=>validateMargin(value),{
+          cached:cachedNow,signal:controller.signal,timeoutMs:7000,
+          onVerified:next=>{
+            if(!alive)return;
+            setSnapshot(previous=>!previous||!isNewerSnapshot(previous,next.data)?next.data:previous);
+            if(next.source!=="cache")writeCachedSnapshot("polaris-margin-v1",next.data);
+          },
+        });
+        if(!alive)return;
+        setSnapshot(previous=>!previous||!isNewerSnapshot(previous,result.data)?result.data:previous);
+        if(result.source!=="cache")writeCachedSnapshot("polaris-margin-v1",result.data);
+        setError(result.stale?"融资当前为本机已核验缓存，最新发布状态待确认。":"");
+      }catch(e){
+        if(controller.signal.aborted)return;
+        setError(e instanceof Error?e.message:"融资数据暂时无法读取；保留已核验记录，请稍后刷新。");
+      }finally{if(alive)setLoading(false);}
     };
-    void run();const timer=setInterval(()=>{if(document.visibilityState==="visible")void run();},300000);
-    return()=>{alive=false;controller.abort();clearInterval(timer);};
+    void run();const stop=startSnapshotPolling(run);
+    return()=>{alive=false;controller.abort();stop();};
     // Snapshot is deliberately not a dependency: one fetch supplies both panels.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[revision]);
@@ -51,7 +64,7 @@ export function MarginProvider({children,marketDate}:{children:ReactNode;marketD
 }
 
 type DownloadMetric="all"|"balance"|"net"|"intensity"|"growth20";
-const exportColumns:Record<DownloadMetric,[string,(p:MarginPoint)=>unknown][]>={
+const exportColumns:Record<DownloadMetric,[string,(p:MarginPoint)=>unknown][]>= {
   all:[],
   balance:[["沪市融资余额(元)",p=>p.sh.balance],["深市融资余额(元)",p=>p.sz.balance],["沪深融资余额(元)",p=>p.balance],
     ["沪深融券余额(元)",p=>p.short],["沪深两融余额(元)",p=>p.total]],
@@ -100,13 +113,14 @@ export function MarginStageSummary(){
   })}</section>;
 }
 function MarginCharts(){
-  const {points,index,pick}=useMargin(),[period,setPeriod]=useState("6m"),[hover,setHover]=useState<number|null>(null);
-  const selection=selectChartRange(points,period),shown=selection.points,from=points.length-shown.length,focus=points[hover??index],active=(hover??index)-from;
+  const {points,index,pick}=useMargin(),[period,setPeriod]=useUrlState<string>('marginRange','6m',rangeKeys),[hover,setHover]=useState<number|null>(null);
+  const selection=selectChartRange(points,period),shown=selection.points,from=points.length-shown.length,
+    requested=hover??Math.max(from,Math.min(index,points.length-1)),active=requested-from,focus=shown[active];
   return <div className="margin-chart-area"><ChartRange label="融资图表时间尺度" value={period} onChange={key=>{setPeriod(key);setHover(null);}}/><RangeCoverage selection={selection}/>
-    <div className="chart-focus-readout" role="status">{focus?<><strong>{focus.date}</strong><span>融资余额 <b>{yi(focus.balance)} 亿元</b></span><span>净买入 <b>{signed(focus.net/1e8)} 亿元</b></span><span>20 日净买入 <b>{focus.net20===undefined?"—":`${signed(focus.net20/1e8)} 亿元`}</b></span>{active<0&&<span className="readout-date-note">所选日期不在当前区间</span>}</>:<span>暂无已核验的融资记录</span>}</div>
+    <div className="chart-focus-readout" role="status">{focus?<><strong>{focus.date}</strong><span>融资余额 <b>{yi(focus.balance)} 亿元</b></span><span>净买入 <b>{signed(focus.net/1e8)} 亿元</b></span><span>20 日净买入 <b>{focus.net20===undefined?"—":`${signed(focus.net20/1e8)} 亿元`}</b></span>{index<from&&<span className="readout-date-note">所选日期早于当前区间，已定位区间内首日</span>}</>:<span>暂无已核验的融资记录</span>}</div>
     <div className="combined-legend"><span><i/>融资余额</span><span className="bar-key"><i/>当日净买入</span></div>
     <TimeSeriesPlot dates={shown.map(p=>p.date)} lines={[{key:'balance',label:'融资余额',color:'#87c6ee',values:shown.map(p=>p.balance/1e8)}]} bars={{label:'当日融资净买入',values:shown.map(p=>p.net/1e8)}} leftLabel="左轴：融资余额 · 亿元" rightLabel="右轴：净买入 · 亿元" label="融资余额与净买入同日对比" includeZero={false} active={active} onHover={i=>setHover(i===null?null:from+i)} onSelect={i=>pick(from+i)}/>
-    {!!shown.length&&<label className="chart-scrubber"><span>拖动核对交易日</span><input type="range" min={from} max={points.length-1} step={1} value={Math.max(from,index)} style={{"--scrub-progress":`${Math.max(0,index-from)/Math.max(1,points.length-1-from)*100}%`} as CSSProperties} onChange={e=>{setHover(null);pick(Number(e.currentTarget.value));}} aria-label="选择融资与杠杆交易日"/><strong>{points[index]?.date??"无历史记录"}</strong></label>}
+    {!!shown.length&&<label className="chart-scrubber"><span>拖动核对交易日</span><input type="range" min={0} max={shown.length-1} step={1} value={Math.max(0,Math.min(active,shown.length-1))} style={{"--scrub-progress":`${Math.max(0,active)/Math.max(1,shown.length-1)*100}%`} as CSSProperties} onChange={e=>{setHover(null);pick(from+Number(e.currentTarget.value));}} aria-label="选择融资与杠杆交易日"/><strong>{focus?.date??"无历史记录"}</strong></label>}
   </div>;
 }
 
@@ -130,7 +144,7 @@ export default function MarginPanel(){
   </div></section>;
 }
 
-const explanations:Record<LadderKey,string[]>={
+const explanations:Record<LadderKey,string[]>= {
   balance:["融资占用规模处于历史低位；不等于市场底部。","融资占用规模低于多数历史时期；结合增减方向观察。","融资规模接近历史中间水平，单独不指向行情方向。","融资规模相对较大；是否拥挤还需看参与强度。","融资规模处于历史高位；不等于立即见顶。"],
   intensity20:["融资买入相对股票成交较弱；不等于已经见底。","融资参与程度偏低，回升时可观察修复是否持续。","融资参与程度接近历史中间水平，无明确冷热倾向。","融资参与较活跃，可能伴随行情延续，也可能累积拥挤。","融资参与处于历史高位；需结合净买入及价格，不能据此直接判断顶部。"],
   growth20:["余额变化速度处于历史低位；先看实际增幅的正负。","余额变化速度偏低；正值仍是扩张，负值才是收缩。","余额增速接近历史中间水平，不代表风险为零。","余额增速处于较高位置；结合净买入持续性观察。","余额增速处于历史高位；若为正值，说明扩张较快，并非自动卖出信号。"],

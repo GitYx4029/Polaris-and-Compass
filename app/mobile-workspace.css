@@ -98,3 +98,19 @@
  .dashboard-layout .quote-compact .quote-note { display: none; }
  .dashboard-layout .quote-compact .quote-foot > a::after { content: ' · 据原文意译或归纳'; color: var(--view-muted); font-size: 12px; }
 }
+
+@media(max-width:650px){
+  .dashboard-shell .top-right > button { width: 42px; min-width: 42px; min-height: 42px; }
+  .dashboard-shell .workspace-date > button { min-height: 42px; min-width: 38px; }
+  .dashboard-shell .workspace-date input { min-height: 42px; }
+  .dashboard-shell .floating-toc > summary,.dataset-disclosure > summary { min-height: 40px; }
+  .dashboard-layout :is(.chart-range,.segmented,.etf-view-tabs) button { min-height: 40px; }
+  .dashboard-layout :is(.etf-day-step,.flow-actions,.history-actions) button,
+  .dashboard-layout .data-export,.dashboard-layout .download { min-height: 40px; }
+  .dashboard-layout .data-export.icon-only { min-width: 36px; }
+  .dashboard-layout .overview-metrics .metric-title .data-export.icon-only { width: 32px; min-width: 32px; height: 32px; min-height: 32px; }
+  .dashboard-layout .section-info > summary,.dashboard-layout .etf-download-menu > summary { min-height: 40px; }
+  .dashboard-layout .quote-compact .quote-export { width: 40px; min-width: 40px; min-height: 40px; }
+  .dashboard-layout .quote-compact .quote-expand { min-height: 40px; padding-inline: 8px; }
+  .dashboard-layout .etf-key-metrics button { min-width: 36px; min-height: 36px; }
+}

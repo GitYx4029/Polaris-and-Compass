@@ -5,12 +5,14 @@ import "./chart-series.css";
 import "./etf-workspace.css";
 import "./mobile-workspace.css";
 
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "/Polaris-and-Compass";
+
 export const metadata: Metadata = {
   title: "大A观测助手",
   description: "沪深成交活跃度、宽基ETF申赎与融资杠杆，支持历史对比、数据下载和投资观点分享。",
   icons: {
-    icon: "/favicon.svg",
-    shortcut: "/favicon.svg",
+    icon: `${basePath}/favicon.svg`,
+    shortcut: `${basePath}/favicon.svg`,
   },
 };
 
