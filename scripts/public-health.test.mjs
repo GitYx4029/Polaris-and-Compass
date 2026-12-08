@@ -1,11 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import {inspectDataset} from './public-health.mjs';
+import {inspectDataset,hasUnpublishedCode} from './public-health.mjs';
 import {validateMarketSnapshot} from '../lib/market.ts';
 import {parseEtfFlowArchive} from '../lib/etfFlows.ts';
 const read=async name=>JSON.parse(await fs.readFile(new URL(`../public/data/${name}.json`,import.meta.url),'utf8'));
 const response=value=>new Response(JSON.stringify(value));
+
+test('public code checks tolerate data-only commits but detect unpublished app changes',()=>{
+  assert.equal(hasUnpublishedCode([{filename:'public/data/market-snapshot.json'},{filename:'docs/PRODUCT_ROADMAP.md'}]),false);
+  assert.equal(hasUnpublishedCode([{filename:'app/page.tsx'}]),true);
+});
 
 test('public health accepts a verified same-origin fallback and reports service failure',async()=>{
   const expected=await read('market-snapshot');

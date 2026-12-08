@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
+import {execFileSync} from 'node:child_process';
 import {readVerifiedSnapshot,isNewerSnapshot} from '../lib/dataDelivery.ts';
 import {validateMarketSnapshot} from '../lib/market.ts';
 import {validateMargin} from '../lib/margin.ts';
@@ -9,6 +10,7 @@ import {validateBasket} from '../lib/etfBasket.ts';
 import {validEtfFlows} from '../lib/etfFlows.ts';
 
 export const publicUrl='https://gityx4029.github.io/Polaris-and-Compass/';
+export const hasUnpublishedCode=files=>files.some(file=>!file.filename.startsWith('public/data/')&&!file.filename.startsWith('data/')&&!file.filename.startsWith('docs/')&&!['README.md','AGENTS.md'].includes(file.filename));
 export const datasets={
   'market-snapshot.json':validateMarketSnapshot,
   'margin.json':validateMargin,
@@ -46,6 +48,16 @@ export async function inspectPublicSite(fetcher=fetch){
   };
   const [build,html]=await Promise.all([read('build-info.json').then(r=>r.json()),read('./').then(r=>r.text())]);
   assert.match(build.commit??'',/^[0-9a-f]{40}$/,'Missing published source version');
+  const expectedCommit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+  if(build.commit!==expectedCommit){
+    const headers={Accept:'application/vnd.github+json'};
+    if(process.env.GH_TOKEN)headers.Authorization=`Bearer ${process.env.GH_TOKEN}`;
+    const compare=await fetcher(`https://api.github.com/repos/GitYx4029/Polaris-and-Compass/compare/${build.commit}...${expectedCommit}`,{headers,signal:AbortSignal.timeout(12000)});
+    assert(compare.ok,`Cannot verify published code version: HTTP ${compare.status}`);
+    const difference=await compare.json();
+    assert(Array.isArray(difference.files)&&difference.files.length<300,'Incomplete public code comparison');
+    assert(difference.status==='behind'||!hasUnpublishedCode(difference.files),'The public website is missing committed application changes');
+  }
   assert(html.includes('大A观测助手'),'Unexpected public website');
   for(const tab of ['today','market','etf','finance','resources'])assert(html.includes(`id="tab-${tab}"`),`Missing tab: ${tab}`);
   const settled=await Promise.allSettled(Object.keys(datasets).map(async name=>{
@@ -53,7 +65,7 @@ export async function inspectPublicSite(fetcher=fetch){
     return inspectDataset(name,expected,fetcher);
   }));
   const errors=settled.filter(r=>r.status==='rejected').map(r=>String(r.reason));
-  const report={checkedAt:new Date().toISOString(),url:publicUrl,commit:build.commit,
+  const report={checkedAt:new Date().toISOString(),url:publicUrl,commit:build.commit,repositoryCommit:expectedCommit,
     datasets:settled.filter(r=>r.status==='fulfilled').map(r=>r.value),errors};
   console.log(JSON.stringify(report,null,2));
   assert.equal(errors.length,0,errors.join('\n'));

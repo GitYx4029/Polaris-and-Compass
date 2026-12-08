@@ -4,6 +4,9 @@ on:
     # Beijing weekdays 08:47 / 16:47 / 21:47, including delayed disclosures.
     - cron: '47 0,8,13 * * 1-5'
   workflow_dispatch:
+  workflow_run:
+    workflows: [Publish GitHub Pages]
+    types: [completed]
 permissions:
   contents: read
 concurrency:
@@ -21,4 +24,6 @@ jobs:
         with:
           node-version: '22'
       - name: Check public version, dataset validation, fallback and publication freshness
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: node --experimental-strip-types scripts/public-health.mjs
