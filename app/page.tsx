@@ -1,9 +1,12 @@
 "use client";
+import useChartFocus from './useChartFocus';
+import ChartSelectionActions from './ChartSelectionActions';
+
 import useUrlState from './useUrlState';
 import {rangeKeys} from '@/lib/observationUrl';
 
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Copy, Download, RefreshCw, Share2, X } from "lucide-react";
 import { composeDays, parseTencent, validateMarketSnapshot, type Day, type MarketRow } from "@/lib/market";
 import { investorQuotes, quoteIndexAt } from "@/lib/investorQuotes";
@@ -242,16 +245,19 @@ function quoteShareText(quote:typeof investorQuotes[number]) {
 }
 
 function Chart({data}:{data:Day[]}) {
-  const {date,selectDate}=useObservation();
-  const [period,setPeriod]=useUrlState<string>('rollingRange','1y',rangeKeys),[hover,setHover]=useState<number|null>(null);
-  const selection=selectChartRange(data.filter(d=>d.roll20!==undefined),period),pts=selection.points;
-  const picked=nearestObservationIndex(pts,date),active=hover??picked,selected=pts[active];
-  return <div className="rolling-chart-view"><ChartRange label="滚动累计时间尺度" value={period} onChange={key=>{setPeriod(key);setHover(null);}}/><RangeCoverage selection={selection}/>
-    <div className="chart-focus-readout" role="status">{selected?<><strong>{selected.date}</strong><span>20 日累计 <b>{(selected.roll20!/10000).toFixed(4)} 万亿元</b></span><span>20 日均额 <b>{yi(selected.avg20!)} 亿元</b></span><span>资金温度 <b>{(selected.heat!*100).toFixed(1)}%</b></span><span>当日合计 <b>{(selected.total/10000).toFixed(4)} 万亿元</b></span><span>沪市 / 深市 <b>{(selected.sh/10000).toFixed(4)} / {(selected.sz/10000).toFixed(4)} 万亿元</b></span>{hover===null&&date&&date!==selected.date&&<span className="readout-date-note">当前窗口未包含所选 {date}，已定位窗口内可用交易日</span>}</>:<span>所选日无完整20日滚动记录</span>}</div>
-    <TimeSeriesPlot dates={pts.map(p=>p.date)} lines={[{key:'rolling',label:'20日累计',color:'#75e4cd',values:pts.map(p=>p.roll20!/10000)}]} leftLabel="20日累计 · 万亿元" label="近20交易日累计成交额走势" includeZero={false} active={active} onHover={setHover} onSelect={i=>selectDate(pts[i].date)} references={[55,60,110,115].map(value=>({value,label:`${value} 万亿`}))}/>
-    {!!pts.length&&<label className="chart-scrubber"><span>拖动选择交易日</span><input type="range" min={0} max={pts.length-1} step={1} value={Math.max(0,picked)} style={{"--scrub-progress":`${Math.max(0,picked)/Math.max(1,pts.length-1)*100}%`} as CSSProperties} onChange={event=>{setHover(null);selectDate(pts[Number(event.currentTarget.value)].date);}} aria-label="选择滚动累计交易日"/><strong>{selected?.date??"所选日无记录"}</strong></label>}
+  const {date}=useObservation(),[period,setPeriod]=useUrlState<string>('rollingRange','1y',rangeKeys);
+  const selection=useMemo(()=>selectChartRange(data.filter(d=>d.roll20!==undefined),period,undefined,date??undefined),[data,period,date]),pts=selection.points;
+  const {active,hover,locked,focus:selected,pin,clear,onHover}=useChartFocus(pts,date);
+  const plot=useMemo(()=>({dates:pts.map(p=>p.date),lines:[{key:'rolling',label:'20日累计',color:'#75e4cd',values:pts.map(p=>p.roll20!/10000)}]}),[pts]);
+  return <div className="rolling-chart-view">
+    <div className="chart-focus-readout" role="status">{selected?<><strong>{selected.date}</strong><span>20日累计 <b>{(selected.roll20!/10000).toFixed(4)} 万亿元</b></span><span>20日均额 <b>{yi(selected.avg20!)} 亿元</b></span><span>资金温度 <b>{(selected.heat!*100).toFixed(1)}%</b></span><span>当日合计 <b>{(selected.total/10000).toFixed(4)} 万亿元</b></span><span>沪市 / 深市 <b>{(selected.sh/10000).toFixed(4)} / {(selected.sz/10000).toFixed(4)} 万亿元</b></span>{!locked&&hover===null&&date&&date!==selected.date&&<span className="readout-date-note">所选日无完整滚动记录，定位最近有效日</span>}</>:<span>所选日无完整20日滚动记录</span>}</div>
+    <ChartSelectionActions date={selected?.date} locked={locked} onClear={clear}/>
+<ChartRange label="滚动累计时间尺度" value={period} onChange={key=>{setPeriod(key);clear();}}/><RangeCoverage selection={selection}/>
+    <TimeSeriesPlot dates={plot.dates} lines={plot.lines} leftLabel="20日累计 · 万亿元" label="近20交易日累计成交额走势" includeZero={false} active={active} onHover={onHover} onSelect={pin} tooltipUnit="万亿元" locked={locked} onClear={clear} references={rollingReferences}/>
+    {!!pts.length&&<label className="chart-scrubber"><span>拖动精调交易日</span><input type="range" min={0} max={pts.length-1} step={1} value={Math.max(0,active)} style={{"--scrub-progress":`${Math.max(0,active)/Math.max(1,pts.length-1)*100}%`} as CSSProperties} onChange={event=>pin(Number(event.currentTarget.value))} aria-label="选择滚动累计交易日"/><strong>{selected?.date??"所选日无记录"}</strong></label>}
   </div>;
 }
+const rollingReferences=[55,60,110,115].map(value=>({value,label:`${value} 万亿`}));
 
 const chartModes=[
   {key:"total",label:"沪深合计",unit:"万亿元",scale:10000},
@@ -547,7 +553,7 @@ function Dashboard() {
         <MarginOverview/>
       </div>
       <DailyQuote quote={dailyQuote} hidden={false} onShare={()=>{shareReturnFocus.current=document.activeElement as HTMLElement;setShareFeedback("");setShareOpen(true);}}/>
-      <OverviewChart days={days} provisional={chartProvisional} onDownload={()=>result&&downloadHistory(result)}/>
+      <OverviewChart days={days} provisional={chartProvisional} source={result?.source} checkedAt={result?.checkedAt} onDownload={()=>result&&downloadHistory(result)}/>
       <BasketPeriods marketDate={latest?.date}/>
       </section>
       <section id={navigationGroups[1].id} className="observation-group workspace-view" role="tabpanel" aria-labelledby="tab-market" hidden={view!=="market"}><ObservationHeading index={1}/>
