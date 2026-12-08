@@ -84,3 +84,9 @@ jobs:
           PAGES_URL: ${{ steps.deployment.outputs.page_url }}
           PAGES_EXPECTED_COMMIT: ${{ needs.build.outputs.source_commit }}
         run: node scripts/verify-pages.mjs
+      - run: npm ci --no-audit --no-fund
+      - name: Verify the actual public browser, data channels and exports
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
+          SMOKE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: npm run test:browser

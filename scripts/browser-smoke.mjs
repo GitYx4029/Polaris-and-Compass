@@ -88,6 +88,17 @@ try{
   await page.locator('#tab-finance').click();await page.waitForFunction(()=>/本机.*缓存/.test(document.getElementById('finance')?.textContent??''));
   assert.match(await page.locator('#finance .margin-number').first().innerText(),/\d/);
   record('a return visit with both data channels unavailable retains verified caches and shows cache status');
+  if(process.env.SMOKE_URL){
+    await context.unroute('**/*');
+    await page.goto(url,{waitUntil:'domcontentloaded'});
+    const live=await page.evaluate(async()=>Promise.all(['market-snapshot','margin','etf-basket','etf-flows'].map(async name=>{
+      const response=await fetch(`https://a-share-pulse-lxy-0924.reagan-park-6434.chatgpt.site/api/data/${name}.json`,{cache:'no-store',signal:AbortSignal.timeout(15000)});
+      if(!response.ok)throw Error(`${name}: HTTP ${response.status}`);
+      const data=await response.json();return {name,asOf:data.asOf,generatedAt:data.generatedAt};
+    })));
+    assert(live.every(item=>/^\d{4}-\d\d-\d\d$/.test(item.asOf)&&Number.isFinite(Date.parse(item.generatedAt))));
+    record(`live public browser reads all four independent datasets: ${live.map(d=>`${d.name}=${d.asOf}`).join(', ')}`);
+  }
   assert.deepEqual(pageErrors,[],'Unexpected browser runtime errors');
   await context.close();
 }catch(error){failures.push(String(error));throw error;}

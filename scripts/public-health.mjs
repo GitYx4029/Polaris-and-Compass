@@ -27,6 +27,10 @@ export async function inspectDataset(name,expected,fetcher=fetch){
     try{
       const response=await fetcher(url,{...options,headers:{Origin:new URL(publicUrl).origin}});
       if(!response.ok)failures.push({host:url.host,status:response.status});
+      if(response.ok&&url.origin!==new URL(publicUrl).origin){
+        const cors=response.headers.get('access-control-allow-origin');
+        assert(cors==='*'||cors===new URL(publicUrl).origin,'Independent response is not readable from the public browser origin');
+      }
       return response;
     }catch(error){failures.push({host:url.host,error:String(error)});throw error;}
   }});
