@@ -214,3 +214,8 @@
 .dashboard-layout :is(.metric-utilities,.overview-utility-toolbar) .data-export{font-size:13px;color:var(--view-muted);background:transparent}
 
 .daily-comparison-scroll td[data-direction=positive]{color:#80dfc4}.daily-comparison-scroll td[data-direction=negative]{color:#dfb77b}
+@media(max-width:650px){
+ .dashboard-layout .etf-workspace>.etf-key-metrics>div{padding:3px 0}
+ .dashboard-layout .etf-workspace>.etf-key-metrics strong{font-size:18px;letter-spacing:-.4px}
+ .dashboard-layout .etf-workspace>.etf-key-metrics>div>span{gap:0}
+}

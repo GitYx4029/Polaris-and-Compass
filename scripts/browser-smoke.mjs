@@ -66,7 +66,7 @@ try{
   };
   await checkLocalFocus('#overview-trend','总览联动交易日','成交额与资金同日联动图');
   await page.getByRole('button',{name:'宽基ETF申赎',exact:true}).click();await page.getByRole('img',{name:'成交额与资金同日联动图',exact:true}).hover({position:{x:100,y:90}});
-  const units=await page.locator('#overview-trend [role=tooltip] small').allTextContents();assert(units.some(t=>t.trim()==='万亿元')&&units.some(t=>t.trim()==='亿元'),'Mixed plot axes lost their individual units');
+  await page.locator('#overview-trend [role=tooltip]').waitFor();const units=await page.locator('#overview-trend [role=tooltip] small').allTextContents();assert(units.some(t=>t.trim()==='万亿元')&&units.some(t=>t.trim()==='亿元'),'Mixed plot axes lost their individual units');
   await page.getByRole('button',{name:'成交与均量',exact:true}).click();
   await page.getByRole('tab',{name:'同日数据表',exact:true}).click();
   const daily=page.getByRole('table',{name:'成交、ETF与融资同日数据表'});await daily.waitFor();
@@ -108,7 +108,7 @@ try{
         const heading=await page.getByRole('heading',{name:'汇金相关宽基 ETF 观察',exact:true}).boundingBox(),metrics=await page.locator('#etf-basket>.etf-key-metrics').boundingBox(),utility=await page.locator('#etf-basket>.etf-utility-toolbar').boundingBox();
         assert(metrics&&heading&&metrics.y>=heading.y+heading.height&&metrics.y<heading.y+heading.height+30,'ETF values are not immediately below their title');
         assert(utility.y>=metrics.y+metrics.height,'ETF utilities precede the primary values');
-        assert(await page.locator('#etf-basket>.etf-key-metrics').evaluate(e=>[...e.children].every(c=>c.scrollWidth<=c.clientWidth+1)),'ETF headline values overlap or overflow their columns');
+        assert(await page.locator('#etf-basket>.etf-key-metrics').evaluate(e=>[...e.children].every(c=>c.scrollWidth<=c.clientWidth+1)),`ETF headline values overflow at ${width}px: ${JSON.stringify(await page.locator('#etf-basket>.etf-key-metrics').evaluate(e=>[...e.children].map(c=>({width:c.clientWidth,scroll:c.scrollWidth,text:c.textContent,valueWidth:c.querySelector('strong')?.clientWidth,font:getComputedStyle(c.querySelector('strong')).fontSize}))))}`);
       }
       if(tab==='resources'){
         for(const id of ['guide-daily','guide-rolling','guide-heat','margin-reference','guide-etf-basket']){
