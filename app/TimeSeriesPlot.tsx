@@ -5,11 +5,13 @@ import {useChartWidth} from './useChartWidth';
 
 export type PlotLine={key:string;label:string;color:string;values:(number|null|undefined)[];dashed?:boolean};
 export type PlotBars={label:string;values:(number|null|undefined)[]};
-type Props={dates:string[];lines:PlotLine[];bars?:PlotBars;leftLabel:string;rightLabel?:string;label:string;active:number;onHover:(index:number|null)=>void;onSelect:(index:number)=>void;includeZero?:boolean;height?:number;references?:{value:number;label:string}[];tooltipUnit?:string;barTooltipUnit?:string;locked?:boolean;onClear?:()=>void};
+type TooltipSeries=Pick<PlotLine,'label'|'color'|'values'>&{unit?:string};
+type Props={dates:string[];lines:PlotLine[];bars?:PlotBars;leftLabel:string;rightLabel?:string;label:string;active:number;onHover:(index:number|null)=>void;onSelect:(index:number)=>void;includeZero?:boolean;height?:number;references?:{value:number;label:string}[];tooltipUnit?:string;barTooltipUnit?:string;tooltipExtras?:TooltipSeries[];selectionTooltip?:boolean;locked?:boolean;onClear?:()=>void};
 const noReferences:NonNullable<Props['references']>=[];
+const noTooltipExtras:TooltipSeries[]=[];
 const tick=(value:number)=>value.toLocaleString('zh-CN',{maximumFractionDigits:Math.abs(value)<10?2:0});
 
-export default function TimeSeriesPlot({dates,lines,bars,leftLabel,rightLabel,label,active,onHover,onSelect,includeZero=true,height:h=230,references=noReferences,tooltipUnit,barTooltipUnit,locked=false,onClear}:Props){
+export default function TimeSeriesPlot({dates,lines,bars,leftLabel,rightLabel,label,active,onHover,onSelect,includeZero=true,height:h=230,references=noReferences,tooltipUnit,barTooltipUnit,tooltipExtras=noTooltipExtras,selectionTooltip=false,locked=false,onClear}:Props){
   const [pointerInside,setPointerInside]=useState(false);
   const [pointerPosition,setPointerPosition]=useState<{x:number;y:number}|null>(null);
   const {ref,width:w}=useChartWidth(220),left=52,right=w-(bars?56:14),top=20,bottom=h-22;
@@ -30,17 +32,19 @@ export default function TimeSeriesPlot({dates,lines,bars,leftLabel,rightLabel,la
       {bars&&<><line x1={left} x2={right} y1={by(0)} y2={by(0)} stroke="#849b94" strokeOpacity=".65"/>{barBounds.min<0&&barBounds.max>0&&Math.abs(barBounds.max+barBounds.min)/(barBounds.max-barBounds.min)>.08&&<text x={right+7} y={by(0)+4} fill="#c3d7cc" fontSize="12">0</text>}{bars.values.map((v,i)=>v==null||!Number.isFinite(v)||v===0?null:<rect key={dates[i]} x={x(i)-barWidth/2} y={Math.min(by(v),by(0))} width={barWidth} height={Math.abs(by(v)-by(0))} fill={v>0?'#75d9bf':'#dfb77b'} opacity=".65"/>)}</>}
       {lines.map(line=><path key={line.key} data-series={line.key} d={seriesPath(line.values,x,y)} stroke={line.color} strokeWidth="2" strokeDasharray={line.dashed?'5 4':undefined} fill="none" vectorEffect="non-scaling-stroke"/>)}
     </>,[w,h,dates,lines,bars,includeZero,references]);
-  const tooltipRows=[...lines.map(l=>({label:l.label,color:l.color,value:l.values[active],unit:tooltipUnit})),...(bars?[{label:bars.label,color:'#75d9bf',value:bars.values[active],unit:barTooltipUnit??tooltipUnit}]:[])];
+  // Extra readings share the selected date, but never affect plot paths or axes.
+  const tooltipRows=[...lines.map(l=>({label:l.label,color:l.color,value:l.values[active],unit:tooltipUnit})),...(bars?[{label:bars.label,color:'#75d9bf',value:bars.values[active],unit:barTooltipUnit??tooltipUnit}]:[]),...tooltipExtras.map(s=>({label:s.label,color:s.color,value:s.values[active],unit:s.unit??tooltipUnit}))];
+  const tooltipPosition=pointerPosition??(selectionTooltip&&locked&&inside?{x:x(active),y:0}:null);
   const tooltipWidth=Math.min(264,w-16),tooltipHeight=36+tooltipRows.length*27;
   return <div className="time-series-plot" ref={ref}><div className="plot-axis-labels"><span>{leftLabel}</span>{bars&&<span>{rightLabel}</span>}</div>
     {dates.length>1&&hasValues?<div className="plot-surface"><svg viewBox={`0 0 ${w} ${h}`} style={{height:h}} role="img" aria-label={label} tabIndex={tooltipUnit?0:undefined}
-      onPointerMove={e=>{setPointerInside(true);const rect=e.currentTarget.getBoundingClientRect();if(!locked)onHover(pointer(e.clientX,rect));if(tooltipUnit&&e.pointerType!=='touch')setPointerPosition({x:(e.clientX-rect.left)/rect.width*w,y:e.clientY-rect.top});}}
+      onPointerMove={e=>{setPointerInside(true);const rect=e.currentTarget.getBoundingClientRect();if(!locked)onHover(pointer(e.clientX,rect));if(tooltipUnit&&(e.pointerType!=='touch'||selectionTooltip))setPointerPosition({x:(e.clientX-rect.left)/rect.width*w,y:e.pointerType==='touch'?0:e.clientY-rect.top});}}
       onPointerLeave={()=>{setPointerInside(false);if(!locked){onHover(null);setPointerPosition(null);}}}
-      onClick={e=>{const rect=e.currentTarget.getBoundingClientRect();onSelect(pointer(e.clientX,rect));if(tooltipUnit&&(!(e.nativeEvent instanceof PointerEvent)||e.nativeEvent.pointerType!=='touch'))setPointerPosition({x:(e.clientX-rect.left)/rect.width*w,y:e.clientY-rect.top});}}
+      onClick={e=>{const rect=e.currentTarget.getBoundingClientRect(),touch=e.nativeEvent instanceof PointerEvent&&e.nativeEvent.pointerType==='touch';onSelect(pointer(e.clientX,rect));if(tooltipUnit&&(!touch||selectionTooltip))setPointerPosition({x:(e.clientX-rect.left)/rect.width*w,y:touch?0:e.clientY-rect.top});}}
       onKeyDown={e=>{if(!tooltipUnit)return;if(e.key==='Escape'){onClear?.();setPointerPosition(null);}if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();onSelect(Math.max(0,Math.min(dates.length-1,(inside?active:dates.length-1)+(e.key==='ArrowLeft'?-1:1))));}}}>
       {drawing}
       {inside&&<><line x1={x(active)} x2={x(active)} y1={top} y2={bottom} stroke="#d7eee6" strokeDasharray="3 4"/>{lines.map(line=>{const v=line.values[active];return v==null?null:<circle key={line.key} cx={x(active)} cy={y(v)} r="4" fill={line.color} stroke="var(--view-canvas)" strokeWidth="1.5"/>;})}</>}
-    </svg>{tooltipUnit&&inside&&pointerPosition&&(locked||pointerInside)&&<div className="plot-hover-card" role="tooltip" style={{left:`${Math.max(8,Math.min(w-tooltipWidth-8,pointerPosition.x+14))/w*100}%`,top:Math.max(8,Math.min(h-tooltipHeight-8,pointerPosition.y+14)),width:`${tooltipWidth/w*100}%`}}><strong>{dates[active]}{locked&&<small>已锁定</small>}</strong>{tooltipRows.map(row=><div key={row.label}><span><i style={{background:row.color}}/>{row.label}</span><b>{row.value==null||!Number.isFinite(row.value)?'—':row.value.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}<small> {row.unit}</small></b></div>)}</div>}</div>:<p className="chart-empty">当前区间暂无足够的已核验数据。</p>}
+    </svg>{tooltipUnit&&inside&&tooltipPosition&&(locked||pointerInside)&&<div className="plot-hover-card" role="tooltip" style={{left:`${Math.max(8,Math.min(w-tooltipWidth-8,tooltipPosition.x+14))/w*100}%`,top:Math.max(8,Math.min(h-tooltipHeight-8,tooltipPosition.y+14)),width:`${tooltipWidth/w*100}%`}}><strong>{dates[active]}{locked&&<small>已锁定</small>}</strong>{tooltipRows.map(row=><div key={row.label}><span><i style={{background:row.color}}/>{row.label}</span><b>{row.value==null||!Number.isFinite(row.value)?'—':row.value.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}<small> {row.unit}</small></b></div>)}</div>}</div>:<p className="chart-empty">当前区间暂无足够的已核验数据。</p>}
     {!!dates.length&&<div className="chart-axis"><span>{dates[0]}</span><span>{dates.at(-1)}</span></div>}
   </div>;
 }

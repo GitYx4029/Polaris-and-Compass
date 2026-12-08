@@ -24,7 +24,7 @@ const failures=[],checks=[];
 const record=name=>{checks.push(name);console.log(`verified: ${name}`);};
 const pageErrors=[];
 try{
-  const context=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true});
+  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,acceptDownloads:true});
   let offlineData=false,requests=0;const fullRequests=[];
   await context.route('**/*',async route=>{
     const requestUrl=new URL(route.request().url());
@@ -56,11 +56,14 @@ try{
     const area=page.locator(selector),before=await page.getByLabel('统一观察日期').inputValue();
     const range=area.getByLabel(rangeLabel,{exact:true});await range.focus();await range.press('ArrowLeft');
     await area.getByRole('button',{name:'以此日查看全页',exact:true}).waitFor();
-    const lockedDate=await area.locator('.chart-focus-readout strong').first().innerText();
+    const reading=selector==='#etf-basket'?area.locator('.etf-day-step>span'):area.locator('.chart-focus-readout strong').first();
+    const readDate=async()=>(await reading.innerText()).match(/\d{4}-\d{2}-\d{2}/)?.[0];
+    const lockedDate=await readDate();assert(lockedDate);
+    if(selector==='#etf-basket')await area.getByRole('tooltip').waitFor();
     assert.equal(await page.getByLabel('统一观察日期').inputValue(),before,'Local chart lock unexpectedly changed the entire page');
     const image=area.getByRole('img',{name:imageLabel,exact:true});await image.hover({position:{x:100,y:90}});
     const tooltip=area.getByRole('tooltip');await tooltip.waitFor();assert((await tooltip.innerText()).includes(lockedDate));
-    assert.equal(await area.locator('.chart-focus-readout strong').first().innerText(),lockedDate,'Hover over a locked chart moved its date');
+    assert.equal(await readDate(),lockedDate,'Hover over a locked chart moved its date');
     await image.focus();await image.press('Escape');assert.equal(await area.getByRole('button',{name:'以此日查看全页',exact:true}).count(),0);
     assert.equal(await page.getByLabel('统一观察日期').inputValue(),before);
   };
@@ -86,6 +89,38 @@ try{
   await page.goto(`${url}#rolling-trend`,{waitUntil:'domcontentloaded'});await page.getByLabel('选择滚动累计交易日',{exact:true}).waitFor();
   await checkLocalFocus('#rolling-trend','选择滚动累计交易日','近20交易日累计成交额走势');
   await page.locator('#tab-etf').click();await checkLocalFocus('#etf-basket','选择ETF篮子交易日','ETF每日净申赎与区间累计');
+  const basketArea=page.locator('#etf-basket');
+  assert.equal(await basketArea.locator('.chart-focus-readout').count(),0,'Redundant ETF readout is still visible');
+  const checkBasketScale=async()=>{
+    const tip=basketArea.getByRole('tooltip');await tip.waitFor();
+    const selected=(await tip.locator(':scope>strong').innerText()).slice(0,10);
+    const expected=await page.evaluate(date=>{
+      const data=JSON.parse(localStorage.getItem('polaris-basket-v1')),group=document.querySelector('[aria-label="选择ETF观察组"]').value;
+      const row=data.rows.find(r=>r[0]===date);if(!row)return null;
+      let sum=0,count=0;
+      for(let i=0;i<data.funds.length;i++){
+        const f=data.funds[i];if(group!=='all'&&f.group!==group||f.inception>date||f.firstShareDate&&date<f.firstShareDate)continue;
+        if(row[1][i]===null||row[2][i]===null)return null;
+        sum+=row[1][i]*row[2][i];count++;
+      }
+      return count?(sum/1e8).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2}):null;
+    },selected);
+    const scale=tip.getByText('基金总规模',{exact:true});assert.equal(await scale.count(),1,'Fund scale is duplicated in the tooltip');
+    assert.equal((await scale.locator('..').locator('b').innerText()).replace(/\s+/g,' ').trim(),`${expected??'—'} 亿元`,'Tooltip scale differs from same-date raw shares × NAV');
+  };
+  const basketPlot=basketArea.getByRole('img',{name:'ETF每日净申赎与区间累计',exact:true});
+  await basketPlot.hover({position:{x:100,y:90}});await checkBasketScale();
+  assert.equal(await basketPlot.locator('path[data-series]').count(),1,'Tooltip-only scale changed the plotted series');
+  const beforeTouch=await page.getByLabel('统一观察日期').inputValue();
+  await basketPlot.scrollIntoViewIfNeeded();const touchBox=await basketPlot.boundingBox();
+  await page.touchscreen.tap(touchBox.x+touchBox.width*.55,touchBox.y+80);await checkBasketScale();
+  await basketArea.getByRole('button',{name:'以此日查看全页',exact:true}).waitFor();
+  assert.equal(await page.getByLabel('统一观察日期').inputValue(),beforeTouch,'Touching the ETF chart changed the whole page');
+  await basketArea.getByRole('button',{name:'解除锁定',exact:true}).click();
+  await basketArea.getByRole('button',{name:'基金总规模',exact:true}).click();
+  await basketArea.getByRole('img',{name:'ETF篮子基金总规模趋势',exact:true}).hover({position:{x:100,y:90}});await checkBasketScale();
+  await basketArea.getByRole('button',{name:'净申赎与累计',exact:true}).click();
+  record('ETF tooltip includes exact-date fund scale; touch and slider selection remain readable without a duplicate strip');
   await page.locator('#tab-finance').click();await checkLocalFocus('#margin-trends','选择融资与杠杆交易日','融资余额与净买入同日对比');
   record('same-day table and CSV preserve gaps; five charts preview and lock locally with explicit global apply');
 
