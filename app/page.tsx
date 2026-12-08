@@ -310,7 +310,7 @@ function HistoryTableHead({result}:{result:Result|null}){
   return <div className="table-row table-head"><span>交易日</span>{columns.map(([key,label])=><span className="head-metric" key={key}><span>{label}</span><DataDownload result={result} metric={key} iconOnly/></span>)}</div>;
 }
 function MobileHistory({days,result,provisional}:{days:Day[];result:Result|null;provisional:string|null}){
-  return <div className="mobile-history" aria-label="近期交易日手机视图">{!days.length&&<div className="empty">正在核对交易日数据…</div>}{days.slice(-10).reverse().map(day=>{
+  return <div className="mobile-history" aria-label="近期交易日手机视图">{!days.length&&<div className="empty">加载中…</div>}{days.slice(-10).reverse().map(day=>{
     const extra=result?.snapshot?.history.find(item=>item.date===day.date);
     const single=result?.etf300?.get(day.date)??extra?.etf510300;
     const rows:[string,string,string][]=[
@@ -363,7 +363,6 @@ function Dashboard() {
   const [dailyQuoteIndex,setDailyQuoteIndex]=useState(0);
   const [shareOpen,setShareOpen]=useState(false);
   const [shareFeedback,setShareFeedback]=useState("");
-  const [detailStatus,setDetailStatus]=useState("");
   const shareDialog=useRef<HTMLElement>(null),shareReturnFocus=useRef<HTMLElement|null>(null);
   const requestId=useRef(0);
   const inFlight=useRef(false);
@@ -385,13 +384,11 @@ function Dashboard() {
       const needEtf=existing?.etf===undefined||diagnostic;
       if(!date||!recoveryReady(next))return;
       if(!diagnostic&&(needStar||needEtf)){
-        if(id===requestId.current)setDetailStatus("细分项待仓库补采；首屏不自动执行全代码段扫描。需要诊断时使用 ?checkDetail。");
         return;
       }
-      if(!needStar&&!needEtf){if(id===requestId.current)setDetailStatus('');return}
+      if(!needStar&&!needEtf)return;
       const retryKey=`ashare_retry_${date}`;
       if(!diagnostic&&Number(storageGet(retryKey)??0)>Date.now())return;
-      if(id===requestId.current)setDetailStatus('正在从行情源直连核验缺失的细分项…');
       try{
         const recovered=await recoverBrowserDetail(date,next.days.at(-1)!.sh,
           next.days.at(-1)!.sz,next.etf300?.get(date)??existing?.etf510300??null,
@@ -402,25 +399,18 @@ function Dashboard() {
             (existing?.star===undefined||Math.abs(existing.star-recovered.star)<Math.max(3,existing.star*.0075));
           const etfOK=!needEtf||recovered.etf!==undefined&&
             (existing?.etf===undefined||Math.abs(existing.etf-recovered.etf)<Math.max(3,existing.etf*.002));
-          if(id===requestId.current)setDetailStatus(
-            `${starOK&&etfOK?'直连复核偏差在校验范围内':'直连复核与快照存在差异，已保留原始快照'}：`+
-            `科创 ${recovered.star===undefined?'未取得':yi(recovered.star)} / ${existing?.star===undefined?'缺失':yi(existing.star)}，`+
-            `ETF ${recovered.etf===undefined?'未取得':yi(recovered.etf)} / ${existing?.etf===undefined?'缺失':yi(existing.etf)} 亿元（直连 / 快照）。`);
+          console.info('[market detail check]',{date,matched:{star:starOK,etf:etfOK},observed:{star:recovered.star,etf:recovered.etf},published:{star:existing?.star,etf:existing?.etf}});
         }else{
           const combined={...cached,...recovered};
           storageSet(recoveryKey(date),JSON.stringify(combined));
           storageSet(retryKey,String(Date.now()+15*60_000));
-          if(id===requestId.current){setResult(mergeRecovery(shown,combined));
-            setDetailStatus(combined.star!==undefined&&combined.etf!==undefined?
-              'ETF 已直连核验；科创为竞价口径参考值，交易所分类终值待仓库补采。':
-              '部分细分项已补采，其余仍待核实并将稍后重试。')}
+          if(id===requestId.current)setResult(mergeRecovery(shown,combined));
         }
       }catch{
         storageSet(retryKey,String(Date.now()+15*60_000));
-        if(id===requestId.current)setDetailStatus('细分项直连补采暂不可用，保留“待核实”并稍后重试。');
       }
     }
-    catch(e){if(id===requestId.current)setError(e instanceof Error?e.message:"行情读取失败");}
+    catch{if(id===requestId.current)setError("行情暂不可用，请稍后重试。");}
     finally{inFlight.current=false;if(id===requestId.current)setLoading(false);}
   },[]);
   useEffect(()=>{
@@ -527,7 +517,7 @@ function Dashboard() {
       await saveQuotePng({quote:dailyQuote.text,author:dailyQuote.author,source:dailyQuote.source,locator:dailyQuote.locator,url:dailyQuote.url,
         date:latest?.date??date??today,stage:latest?phase:"等待数据",data:shareData});
       setShareFeedback("PNG 图片已生成并开始下载");
-    }catch(error){setShareFeedback(error instanceof Error?`图片保存失败：${error.message}`:"图片保存失败");}
+    }catch{setShareFeedback("图片保存失败，请重试或复制文案分享。");}
   };
   const copyQuote=async()=>{
     try{await navigator.clipboard.writeText(quoteShareText(dailyQuote));setShareFeedback("观点、出处和来源链接已复制");}
@@ -543,7 +533,7 @@ function Dashboard() {
     <WorkspaceNav marketDate={latest?.date} phase={phase} marketLoading={loading}/>
     <div className="content compact-layout dashboard-layout">
       {shareOpen&&<div className="share-backdrop" onClick={event=>{if(event.target===event.currentTarget)setShareOpen(false)}}><section ref={shareDialog} className="share-dialog" role="dialog" aria-modal="true" aria-label="投资观点分享卡片"><div className="share-heading"><button type="button" onClick={()=>setShareOpen(false)} aria-label="关闭分享卡片" autoFocus><X size={19}/></button></div><div className="share-card"><span>大A观测助手 · 今日投资观点</span><blockquote>“{dailyQuote.text}”</blockquote><p className="share-author">—— {dailyQuote.author}</p><p className="share-source">出处：<a href={dailyQuote.url} target="_blank" rel="noreferrer">{dailyQuote.source} · {dailyQuote.locator}</a></p><p className="share-paraphrase">据原文意译或归纳</p><div className="share-market"><h3>市场数据 · {latest?.date??date??today} · {latest?phase:"等待数据"}</h3><div className="share-market-grid">{shareData.map(item=><div key={item.label}><span>{item.label}</span><strong>{item.value}</strong>{item.note&&<small>{item.note}</small>}</div>)}</div></div><footer>powered by C.Luo w/ChatGPT</footer></div><div className="share-actions"><button type="button" onClick={saveQuoteImage}><Download size={17}/>保存图片 PNG</button><button type="button" onClick={copyQuote}><Copy size={17}/>复制分享文案</button><button type="button" onClick={shareQuote}><Share2 size={17}/>系统分享</button></div><p className="share-feedback" role="status">{shareFeedback}</p></section></div>}
-      {date&&!latest&&!loading&&result&&<p className="notice">所选 {date} 暂无沪深行情记录；ETF与融资按各自已核验的历史记录展示，不使用之后的数据代替。</p>}
+      {date&&!latest&&!loading&&result&&<p className="notice">所选 {date} 暂无沪深行情记录。</p>}
       {error&&<div className="notice error" role="alert">{error} <button onClick={refresh}>重试</button></div>}
       <section id={navigationGroups[0].id} className="observation-group workspace-view" role="tabpanel" aria-labelledby="tab-today" hidden={view!=="today"}><ObservationHeading index={0}/>
       <div id="overview" className="metrics overview-metrics">
@@ -558,7 +548,7 @@ function Dashboard() {
       </section>
       <section id={navigationGroups[1].id} className="observation-group workspace-view" role="tabpanel" aria-labelledby="tab-market" hidden={view!=="market"}><ObservationHeading index={1}/>
       <section id="market-depth" className="panel market-depth"><div className="panel-header"><div><p className="eyebrow">MARKET DEPTH / DAILY</p><h3>{navigationGroups[1].links[0].label}</h3></div><div className="flow-actions"><span className="data-unit">{latest?.date??"等待数据"} · 亿元</span><SectionInfo label="市场成交额"><p>沪深成交额、科创板、ETF和单只ETF按各自已核验口径展示。科创板为沪市子集，510300为沪深300ETF华泰柏瑞；包含关系不代表可相加。</p>{latestDetail?.etfSh!==undefined&&latestDetail?.etfSz!==undefined&&<p className="fine etf-breakdown">ETF 分市场：沪市 {yi(latestDetail.etfSh)} 亿元 <DataDownload result={result} metric="etfSh" iconOnly/>{relativeMark(latestDetail.etfSh,prevDetail?.etfSh,etfComparable)&&<span className="metric-mark neutral">{relativeMark(latestDetail.etfSh,prevDetail?.etfSh)}</span>}＋深市 {yi(latestDetail.etfSz)} 亿元 <DataDownload result={result} metric="etfSz" iconOnly/>{relativeMark(latestDetail.etfSz,prevDetail?.etfSz,etfComparable)&&<span className="metric-mark neutral">{relativeMark(latestDetail.etfSz,prevDetail?.etfSz)}</span>}；核对于 {latestDetail.etfCheckedAt?new Date(latestDetail.etfCheckedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"}):"未知"}（北京时间）。</p>}
-        <p className="fine">ETF 已核对 {latestDetail?.etfCount?.toLocaleString("zh-CN")??"—"} 只；来源：{latestDetail?.etfSource??"待核实"}。细分项与上层市场之间存在包含关系，不应直接相加。ETF 为沪深场内 ETF 成交额，不等同全部基金；510300 已计入 ETF。科创板最近核对：{latestDetail?.starCheckedAt?new Date(latestDetail.starCheckedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"}):"待核实"}；来源：{latestDetail?.starSource??"待核实"}。</p>{latest&&latestDetail?.star===undefined&&<p>科创板同日分类成交额暂缺，普通访问不自动全量补采；不使用科创综指等不同口径代填。</p>}</SectionInfo></div></div>
+        <p className="fine">ETF 已核对 {latestDetail?.etfCount?.toLocaleString("zh-CN")??"—"} 只；来源：{latestDetail?.etfSource?.includes("腾讯")?"腾讯财经":latestDetail?.etfSource??"待核实"}。细分项与上层市场之间存在包含关系，不应直接相加。ETF 为沪深场内 ETF 成交额，不等同全部基金；510300 已计入 ETF。科创板最近核对：{latestDetail?.starCheckedAt?new Date(latestDetail.starCheckedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"}):"待核实"}；来源：{latestDetail?.starSource?.includes("腾讯")?"腾讯财经":latestDetail?.starSource??"待核实"}。</p>{latest&&latestDetail?.star===undefined&&<p>科创板同日分类成交额暂缺。</p>}</SectionInfo></div></div>
         <div className="depth-list">{[
           {metric:"total",label:"沪深两市",value:latest?.total,note:"",mark:relativeMark(latest?.total,prev?.total,comparable)},
           {metric:"sh",label:"上证市场",value:latest?.sh,note:"",mark:relativeMark(latest?.sh,prev?.sh,comparable)},
@@ -570,7 +560,6 @@ function Dashboard() {
           <div className="depth-data"><b>{item.value!==undefined&&item.value!==null?yi(item.value):"—"}</b><span>{item.value!==undefined&&item.value!==null?"亿元":"同日数据待核实"}</span><DataDownload result={result} metric={item.metric as MetricKey} iconOnly/></div>
           <div className="depth-bar"><span style={{width:`${latest&&item.value?Math.max(1,item.value/latest.total*100):0}%`}}/></div></div>)}</div>
         <MarketStructure date={latest?.date} sh={latest?.sh} sz={latest?.sz} star={latestDetail?.star} etf={latestDetail?.etf} single={etf300}/>
-        {detailStatus&&<p className="fine" role="status">{detailStatus}</p>}
 
 
       </section>
@@ -602,10 +591,10 @@ function Dashboard() {
         <p className="fine guide-disclaimer">前三项为原有经验观察规则；融资及ETF申赎用于描述历史位置与资金变化，均不直接生成买卖指令。</p>
 
         <details className="compact-note indicator-reference"><summary>指标层级与作用</summary><p>沪深合计：全市场成交活跃度；上证、深证：观察两地市场分布；科创板：观察沪市科技板块；沪深 ETF：观察交易所基金；510300：观察单只宽基 ETF。20 日累计：观察中期总量；20 日平均：作为当日比较基准；资金温度：当日成交额相对基准的倍数。</p></details>
-      <details id="data-method" className="compact-note"><summary>数据来源、更新与核验说明</summary><footer><p><strong>数据口径</strong> 页面中的“量”统一指成交额，不是成交股数或 ETF 份数。腾讯行情上证指数与深证成指的沪、深市场成交额由万元换算为亿元；该行情口径与严格仅计 A 股的交易所分类统计有细微差异。20 日累计由连续 20 个共同交易日计算，20 日均量＝累计额 ÷ 20，资金温度＝当日沪深合计 ÷ 20 日均量。</p><p><strong>更新与核对</strong> 页面打开时，北京时间 12:00、15:15、15:55、16:55、17:55、18:55 定点刷新，在北京时间工作日 09:15—16:30 的可变时段每 2 分钟核对；重新打开页面也会立即读取。科创板、ETF 的数据由仓库工作流于交易日午间与收盘后的多个错峰时点抓取，若工作流漏采，普通访问保留“待核实”，不在首屏自动执行全代码段扫描；仅显式使用 ?checkDetail 诊断时，浏览器才按完整代码范围直连补采并检查日期、金额与覆盖数量。补采结果仅在当前浏览器保存，仓库快照仍须由工作流提交。无同日合格数据时显示“待核实”。{result&&` ${result.source}；行情时间 ${quoteTime??"未知"}（北京时间）；本页核对 ${new Date(result.checkedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})}。`}{result?.snapshot&&` ${result.snapshot.clientRecoveredAt?"浏览器细分项补采":"细分项仓库快照"} ${new Date(result.snapshot.generatedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})}。`}</p><p><strong>来源</strong> <a href="https://gu.qq.com/sh000001/zs" target="_blank" rel="noreferrer">腾讯财经·上证指数</a> · <a href="https://gu.qq.com/sz399001/zs" target="_blank" rel="noreferrer">腾讯财经·深证成指</a> · <a href="https://gu.qq.com/sh510300" target="_blank" rel="noreferrer">腾讯财经·510300</a> · <a href="https://www.sse.com.cn/market/stockdata/overview/day/" target="_blank" rel="noreferrer">上交所·股票成交概况</a> · <a href="https://qt.gtimg.cn/q=sh510300" target="_blank" rel="noreferrer">腾讯财经·ETF 报价</a>。观察区间仅供自定义监测，不构成投资建议。</p></footer></details>
+      <details id="data-method" className="compact-note"><summary>数据来源、更新与核验说明</summary><footer><p><strong>数据口径</strong> 页面中的“量”统一指成交额，不是成交股数或 ETF 份数。腾讯行情上证指数与深证成指的沪、深市场成交额由万元换算为亿元；该行情口径与严格仅计 A 股的交易所分类统计有细微差异。20 日累计由连续 20 个共同交易日计算，20 日均量＝累计额 ÷ 20，资金温度＝当日沪深合计 ÷ 20 日均量。</p><p><strong>数据更新</strong> 工作日午间和收盘后更新；各数据按实际统计日展示，缺失时标记“待核实”。{result&&` 行情时间 ${quoteTime??"未知"}（北京时间）；最近核对 ${new Date(result.checkedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})}。`}{result?.source.includes('缓存')&&' 当前显示本机缓存，最新状态待确认。'}{result?.snapshot&&` 细分数据核对 ${new Date(result.snapshot.generatedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})}。`}</p><p><strong>来源</strong> <a href="https://gu.qq.com/sh000001/zs" target="_blank" rel="noreferrer">腾讯财经·上证指数</a> · <a href="https://gu.qq.com/sz399001/zs" target="_blank" rel="noreferrer">腾讯财经·深证成指</a> · <a href="https://gu.qq.com/sh510300" target="_blank" rel="noreferrer">腾讯财经·510300</a> · <a href="https://www.sse.com.cn/market/stockdata/overview/day/" target="_blank" rel="noreferrer">上交所·股票成交概况</a> · <a href="https://qt.gtimg.cn/q=sh510300" target="_blank" rel="noreferrer">腾讯财经·ETF 报价</a>。观察区间仅供自定义监测，不构成投资建议。</p></footer></details>
 
       </section>
-      <section id="history" className="panel history"><div className="panel-header"><div><p className="eyebrow">LATEST SESSIONS</p><h3>{navigationGroups[4].links.find(link=>link.id==='history')!.label}</h3></div><div className="history-actions"><button className="download" onClick={()=>result&&downloadHistory(result)} disabled={!result}><Download size={16}/>下载历史 CSV（{days.length} 日）</button><MarginDownload/></div></div><details id="history-records" className="compact-fold history-records"><summary><strong>最近 10 个交易日明细</strong><span>展开查看</span></summary><div className="fold-content"><p className="history-unit">沪、深、合计、20 日累计：万亿元；科创、ETF、510300、20 日平均：亿元；资金温度：表格用倍，手机卡片用百分比</p><div className="table-wrap"><HistoryTableHead result={result}/>{historyDays.slice(-10).reverse().map(d=>{const extra=result?.snapshot?.history.find(item=>item.date===d.date),single=result?.etf300?.get(d.date)??extra?.etf510300;return <div className="table-row" key={d.date}><span>{d.date}{d.date===provisional?" · 盘中":""}</span><span>{wan(d.sh)}</span><span>{wan(d.sz)}</span><strong>{wan(d.total)}</strong><span>{extra?.star!==undefined?yi(extra.star):"—"}</span><span>{extra?.etf!==undefined?yi(extra.etf):"—"}</span><span>{single!=null?yi(single):"—"}</span><span>{d.date===provisional||d.roll20===undefined?"—":wan(d.roll20)}</span><span>{d.date===provisional||d.avg20===undefined?"—":yi(d.avg20)}</span><span>{d.date===provisional||d.heat===undefined?"—":d.heat.toFixed(2)}</span></div>})}{!days.length&&<div className="empty">{loading?"正在核对交易日数据…":"暂无完整的沪深数据"}</div>}</div><MobileHistory days={historyDays} result={result} provisional={provisional}/></div></details><details className="compact-note"><summary>下载口径与单位</summary><p className="fine">导出 CSV 保留底层“亿元”数值，细分市场历史仅包含已核实日期；盘中行会标记“盘中暂计”，其滚动值和温度留空。融资记录独立按统计日导出，金额以“元”保存。</p></details></section>
+      <section id="history" className="panel history"><div className="panel-header"><div><p className="eyebrow">LATEST SESSIONS</p><h3>{navigationGroups[4].links.find(link=>link.id==='history')!.label}</h3></div><div className="history-actions"><button className="download" onClick={()=>result&&downloadHistory(result)} disabled={!result}><Download size={16}/>下载历史 CSV（{days.length} 日）</button><MarginDownload/></div></div><details id="history-records" className="compact-fold history-records"><summary><strong>最近 10 个交易日明细</strong><span>展开查看</span></summary><div className="fold-content"><p className="history-unit">沪、深、合计、20 日累计：万亿元；科创、ETF、510300、20 日平均：亿元；资金温度：表格用倍，手机卡片用百分比</p><div className="table-wrap"><HistoryTableHead result={result}/>{historyDays.slice(-10).reverse().map(d=>{const extra=result?.snapshot?.history.find(item=>item.date===d.date),single=result?.etf300?.get(d.date)??extra?.etf510300;return <div className="table-row" key={d.date}><span>{d.date}{d.date===provisional?" · 盘中":""}</span><span>{wan(d.sh)}</span><span>{wan(d.sz)}</span><strong>{wan(d.total)}</strong><span>{extra?.star!==undefined?yi(extra.star):"—"}</span><span>{extra?.etf!==undefined?yi(extra.etf):"—"}</span><span>{single!=null?yi(single):"—"}</span><span>{d.date===provisional||d.roll20===undefined?"—":wan(d.roll20)}</span><span>{d.date===provisional||d.avg20===undefined?"—":yi(d.avg20)}</span><span>{d.date===provisional||d.heat===undefined?"—":d.heat.toFixed(2)}</span></div>})}{!days.length&&<div className="empty">{loading?"加载中…":"暂无完整的沪深数据"}</div>}</div><MobileHistory days={historyDays} result={result} provisional={provisional}/></div></details><details className="compact-note"><summary>下载口径与单位</summary><p className="fine">导出 CSV 保留底层“亿元”数值，细分市场历史仅包含已核实日期；盘中行会标记“盘中暂计”，其滚动值和温度留空。融资记录独立按统计日导出，金额以“元”保存。</p></details></section>
       <section id="quote-library" className="quote-library quote-library-download" aria-label="投资观点库下载"><button className="quote-export" onClick={downloadQuotes}><Download size={15}/>投资观点库下载</button></section>
       </section>
     </div>
