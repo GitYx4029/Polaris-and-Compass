@@ -158,3 +158,59 @@
  .dashboard-layout .basket-periods .period-grid strong{font-size:16px;letter-spacing:-.5px;display:block}
  .dashboard-layout .basket-periods .period-grid>div>span{white-space:normal;min-width:0}
 }
+/* Data stays prominent; functional range choices use compact, short labels. */
+.range-short-label{display:none}
+.chart-selection-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0;color:var(--view-muted);font-size:13px}
+.chart-selection-actions>div{display:flex;gap:6px}
+.dashboard-layout .chart-apply-date{background:var(--view-action);color:var(--view-ink);border-color:var(--view-accent)}
+.comparison-view-tabs{display:inline-grid;grid-template-columns:repeat(2,minmax(100px,1fr));gap:4px;padding:3px;background:var(--view-canvas);border:1px solid var(--view-border);border-radius:7px;margin:4px 0 8px}
+.comparison-view-tabs button{padding:8px 12px;border:0;border-radius:5px;background:transparent;color:var(--view-muted);font-size:14px;cursor:pointer}
+.comparison-view-tabs button[aria-selected=true]{color:var(--view-ink);background:var(--view-action);font-weight:650}
+.comparison-pool{display:flex;align-items:center;gap:7px;color:var(--view-muted);font-size:13px}
+.comparison-pool select{padding:5px 22px 5px 7px;min-width:0;border:1px solid var(--view-border);border-radius:5px;background:var(--view-canvas);color:var(--view-ink);font-size:14px}
+.comparison-source-dates,.comparison-table-meta{font-size:13px;color:var(--view-muted);line-height:1.5;margin:7px 0}
+.comparison-table-meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px}
+.daily-comparison-scroll{overflow:auto;max-height:480px;border:1px solid var(--view-border);border-radius:7px;scrollbar-width:thin}
+.daily-comparison-scroll table{width:100%;min-width:850px;border-collapse:separate;border-spacing:0;font-size:14px;font-variant-numeric:tabular-nums}
+.daily-comparison-scroll th,.daily-comparison-scroll td{text-align:right;white-space:nowrap;padding:10px 12px;border-bottom:1px solid var(--view-border)}
+.daily-comparison-scroll thead th{position:sticky;top:0;z-index:2;background:var(--view-surface,var(--view-canvas));color:var(--view-muted);font-weight:500}
+.daily-comparison-scroll tr>:first-child{position:sticky;left:0;text-align:left;background:var(--view-canvas);z-index:1}
+.daily-comparison-scroll thead th:first-child{z-index:3}
+.daily-comparison-scroll tbody th button{background:transparent;color:var(--view-accent);border:0;padding:3px 0;font-size:14px;cursor:pointer}
+.daily-comparison-scroll tbody th small{font-size:11px;color:var(--view-muted);margin-left:5px}
+.daily-comparison-scroll tr[data-selected=true]>th,.daily-comparison-scroll tr[data-selected=true]>td{background:var(--view-action)}
+.comparison-table-pages{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:8px;font-size:13px;color:var(--view-muted)}
+.dashboard-layout .etf-utility-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px 14px;margin:8px 0}
+.dashboard-layout .etf-main-heading{margin-bottom:7px}
+.dashboard-layout .etf-workspace>.etf-key-metrics{border:0;width:100%;margin:0 0 8px;gap:7px;flex:none}
+.dashboard-layout .etf-workspace>.etf-key-metrics>div{position:relative;padding:5px 8px;border-left:1px solid var(--view-border)}
+.dashboard-layout .etf-workspace>.etf-key-metrics>div:first-child{border-left:0;padding-left:0}
+.dashboard-layout .etf-workspace>.etf-key-metrics strong{font-size:clamp(22px,2.5vw,32px)}
+.dashboard-layout .etf-utility-toolbar :is(.flow-actions,.basket-select){font-size:13px;color:var(--view-muted)}
+.dashboard-layout .etf-utility-toolbar .data-export,.dashboard-layout .etf-utility-toolbar .etf-download-menu>summary{color:var(--view-muted);font-size:13px}
+@media(max-width:650px){
+ .dashboard-layout .chart-range{display:flex;flex-wrap:nowrap;overflow:visible;gap:2px;width:100%;min-width:0}
+ .dashboard-layout .chart-range>button{flex:1 1 0;min-width:0;min-height:36px;padding:5px 2px;font-size:13px;white-space:nowrap;text-align:center}
+ .chart-range .range-full-label{display:none}.chart-range .range-short-label{display:inline}
+ .dashboard-layout .overview-chart-controls>.segmented{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
+ .dashboard-layout .overview-chart-controls>.segmented button{min-width:0;font-size:13px;padding-inline:4px;white-space:nowrap}
+ .chart-selection-actions{align-items:flex-start;gap:5px;flex-wrap:wrap}
+ .chart-selection-actions>div{margin-left:auto}
+ .chart-selection-actions button{font-size:13px;padding:6px 8px}
+ .comparison-view-tabs{width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .comparison-table-meta{font-size:12px}.daily-comparison-scroll{max-height:420px}
+ .daily-comparison-scroll th,.daily-comparison-scroll td{padding:9px 10px}
+ .comparison-table-pages{justify-content:space-between}
+ .dashboard-layout .etf-workspace>.etf-key-metrics{gap:3px}
+ .dashboard-layout .etf-workspace>.etf-key-metrics>div{padding:3px 5px}
+ .dashboard-layout .etf-workspace>.etf-key-metrics>div>span{font-size:13px;white-space:nowrap}
+ .dashboard-layout .etf-workspace>.etf-key-metrics strong{font-size:clamp(18px,4.8vw,24px);letter-spacing:-.3px}
+ .dashboard-layout .etf-workspace>.etf-key-metrics strong small{display:block;margin:2px 0 0;font-size:12px;letter-spacing:0}
+ .dashboard-layout .etf-workspace>.etf-key-metrics button{position:absolute;bottom:0;right:3px;opacity:.65}
+ .dashboard-layout .etf-utility-toolbar .flow-actions{width:auto;margin-left:auto}
+}
+.dashboard-layout :is(.metric-utilities,.overview-utility-toolbar){display:flex;justify-content:flex-end;margin:7px 0;min-width:0}
+.dashboard-layout :is(.metric-utilities,.overview-utility-toolbar) .flow-actions{width:auto;justify-content:flex-end}
+.dashboard-layout :is(.metric-utilities,.overview-utility-toolbar) .data-export{font-size:13px;color:var(--view-muted);background:transparent}
+
+.daily-comparison-scroll td[data-direction=positive]{color:#80dfc4}.daily-comparison-scroll td[data-direction=negative]{color:#dfb77b}

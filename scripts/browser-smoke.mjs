@@ -52,6 +52,43 @@ try{
   const financeEvent=page.waitForEvent('download');await page.getByRole('button',{name:'下载融资净买入历史 CSV',exact:true}).click();
   const financeCsv=await financeEvent;assert.match(financeCsv.suggestedFilename(),/\.csv$/);assert(fullRequests.some(p=>p.endsWith('/margin.json')));
   record('overview raw-data downloads load the full verified archives on demand');
+  const checkLocalFocus=async(selector,rangeLabel,imageLabel)=>{
+    const area=page.locator(selector),before=await page.getByLabel('统一观察日期').inputValue();
+    const range=area.getByLabel(rangeLabel,{exact:true});await range.focus();await range.press('ArrowLeft');
+    await area.getByRole('button',{name:'以此日查看全页',exact:true}).waitFor();
+    const lockedDate=await area.locator('.chart-focus-readout strong').first().innerText();
+    assert.equal(await page.getByLabel('统一观察日期').inputValue(),before,'Local chart lock unexpectedly changed the entire page');
+    const image=area.getByRole('img',{name:imageLabel,exact:true});await image.hover({position:{x:100,y:90}});
+    const tooltip=area.getByRole('tooltip');await tooltip.waitFor();assert((await tooltip.innerText()).includes(lockedDate));
+    assert.equal(await area.locator('.chart-focus-readout strong').first().innerText(),lockedDate,'Hover over a locked chart moved its date');
+    await image.focus();await image.press('Escape');assert.equal(await area.getByRole('button',{name:'以此日查看全页',exact:true}).count(),0);
+    assert.equal(await page.getByLabel('统一观察日期').inputValue(),before);
+  };
+  await checkLocalFocus('#overview-trend','总览联动交易日','成交额与资金同日联动图');
+  await page.getByRole('button',{name:'宽基ETF申赎',exact:true}).click();await page.getByRole('img',{name:'成交额与资金同日联动图',exact:true}).hover({position:{x:100,y:90}});
+  const units=await page.locator('#overview-trend [role=tooltip] small').allTextContents();assert(units.some(t=>t.trim()==='万亿元')&&units.some(t=>t.trim()==='亿元'),'Mixed plot axes lost their individual units');
+  await page.getByRole('button',{name:'成交与均量',exact:true}).click();
+  await page.getByRole('tab',{name:'同日数据表',exact:true}).click();
+  const daily=page.getByRole('table',{name:'成交、ETF与融资同日数据表'});await daily.waitFor();
+  assert(await daily.locator('tbody tr').count()>0);assert(new URL(page.url()).hash==='#overview-table');
+  const dates=await page.evaluate(()=>({market:JSON.parse(localStorage.getItem('polaris-market-v1')).asOf,margin:JSON.parse(localStorage.getItem('polaris-margin-v1')).asOf}));
+  if(dates.margin<dates.market)assert.equal((await daily.locator('tbody tr').first().locator('td').nth(4).innerText()).trim(),'—','Financing filled a later market day');
+  const alignedEvent=page.waitForEvent('download');await page.getByRole('button',{name:'下载同日 CSV',exact:true}).click();
+  const aligned=await alignedEvent,alignedStream=await aligned.createReadStream(),alignedChunks=[];for await(const chunk of alignedStream)alignedChunks.push(chunk);
+  const alignedText=Buffer.concat(alignedChunks).toString();assert.match(alignedText,/宽基ETF净申赎\(亿元\)/);assert.match(alignedText,/融资净买入\(亿元\)/);assert.match(alignedText,/ETF快照截至日/);
+  await page.getByRole('tab',{name:'趋势图',exact:true}).click();
+  const globalBefore=await page.getByLabel('统一观察日期').inputValue(),localRange=page.getByLabel('总览联动交易日',{exact:true});
+  await localRange.focus();await localRange.press('ArrowLeft');
+  const chosen=await page.locator('#overview-trend .chart-focus-readout strong').first().innerText();
+  assert.notEqual(chosen,globalBefore);await page.locator('#overview-trend').getByRole('button',{name:'以此日查看全页',exact:true}).click();
+  assert.equal(await page.getByLabel('统一观察日期').inputValue(),chosen);await page.getByRole('button',{name:'最新',exact:true}).click();
+  await page.locator('#tab-market').click();await checkLocalFocus('#market-trends','选择成交额对比交易日','多指标成交额趋势对比');
+  await page.goto(`${url}#rolling-trend`,{waitUntil:'domcontentloaded'});await page.getByLabel('选择滚动累计交易日',{exact:true}).waitFor();
+  await checkLocalFocus('#rolling-trend','选择滚动累计交易日','近20交易日累计成交额走势');
+  await page.locator('#tab-etf').click();await checkLocalFocus('#etf-basket','选择ETF篮子交易日','ETF每日净申赎与区间累计');
+  await page.locator('#tab-finance').click();await checkLocalFocus('#margin-trends','选择融资与杠杆交易日','融资余额与净买入同日对比');
+  record('same-day table and CSV preserve gaps; five charts preview and lock locally with explicit global apply');
+
   for(const width of [390,340]){
     await page.setViewportSize({width,height:844});
     for(const tab of ['today','market','etf','finance','resources']){
@@ -64,6 +101,14 @@ try{
         assert(await grid.evaluate(e=>e.scrollWidth<=e.clientWidth+1),`Period values require horizontal scrolling: ${JSON.stringify(await grid.evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth,cells:[...e.children].map(c=>({width:c.clientWidth,scroll:c.scrollWidth,text:c.textContent}))})))}`);
         const cells=await grid.locator(':scope > div').evaluateAll(es=>es.map(e=>e.getBoundingClientRect().top));
         assert.equal(cells.filter(y=>Math.abs(y-cells[0])<2).length,3,'Mobile period values should wrap three per row');
+      }
+      const rangeRows=await page.locator(`#${tab} .chart-range:visible`).evaluateAll(es=>es.map(e=>[...e.querySelectorAll('button')].filter(b=>b.getClientRects().length).map(b=>b.getBoundingClientRect().top)));
+      assert(rangeRows.every(ys=>!ys.length||Math.max(...ys)-Math.min(...ys)<2),`${width}px ${tab} time choices wrap onto multiple rows: ${JSON.stringify(rangeRows)}`);
+      if(tab==='etf'){
+        const heading=await page.getByRole('heading',{name:'汇金相关宽基 ETF 观察',exact:true}).boundingBox(),metrics=await page.locator('#etf-basket>.etf-key-metrics').boundingBox(),utility=await page.locator('#etf-basket>.etf-utility-toolbar').boundingBox();
+        assert(metrics&&heading&&metrics.y>=heading.y+heading.height&&metrics.y<heading.y+heading.height+30,'ETF values are not immediately below their title');
+        assert(utility.y>=metrics.y+metrics.height,'ETF utilities precede the primary values');
+        assert(await page.locator('#etf-basket>.etf-key-metrics').evaluate(e=>[...e.children].every(c=>c.scrollWidth<=c.clientWidth+1)),'ETF headline values overlap or overflow their columns');
       }
       if(tab==='resources'){
         for(const id of ['guide-daily','guide-rolling','guide-heat','margin-reference','guide-etf-basket']){

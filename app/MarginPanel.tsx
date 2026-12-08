@@ -1,9 +1,13 @@
 "use client";
+import useChartFocus from './useChartFocus';
+import ChartSelectionActions from './ChartSelectionActions';
+
 import useUrlState from './useUrlState';
 import {rangeKeys} from '@/lib/observationUrl';
 
 import {createContext,useContext,useEffect,useMemo,useState,type CSSProperties,type ReactNode} from "react";
 import useVerifiedHistory from './useVerifiedHistory';
+import {isNewerSnapshot} from '@/lib/dataDelivery';
 import {createMarginSummary,validateMarginSummary,type MarginSummary} from '@/lib/snapshotSummary';
 import {Download,RefreshCw} from "lucide-react";
 import {asOfIndex} from '@/lib/observation';
@@ -49,7 +53,7 @@ export function MarginDownload({metric="all",compact=false}:{metric?:DownloadMet
   const {snapshot:available,summary,ensureHistory}=useMargin(),[downloading,setDownloading]=useState(false);
   const save=async()=>{
     setDownloading(true);
-    try{const snapshot=await ensureHistory(),points=marginSeries(snapshot.history);
+    try{const snapshot=await ensureHistory();if(summary&&isNewerSnapshot(summary,snapshot))throw Error('完整历史尚未同步，请稍后重试。');const points=marginSeries(snapshot.history);
     const columns=metric==="all"?Object.entries(exportColumns).filter(([key])=>key!=="all").flatMap(([,cols])=>cols):exportColumns[metric];
     const field=(v:unknown)=>`"${String(v??"").replaceAll('"','""')}"`;
     const head=["统计交易日",...columns.map(c=>c[0]),"范围","核验时间UTC","偿还额是否由余额推算","沪市官方偿还原值_备用模式(元)","融资历史来源","上交所核验来源","深市核验来源","股票行情来源","深市核验方式"];
@@ -62,8 +66,8 @@ export function MarginDownload({metric="all",compact=false}:{metric?:DownloadMet
 }
 
 function LadderBadge({metric}:{metric:LadderKey}){
-  const {points,index,setLadderKey}=useMargin();const ladder=marginLadder(points,index,metric);
-  return ladder?<a className="metric-mark neutral" href="#margin-reference" onClick={()=>setLadderKey(metric)}>{ladderLabels[metric][ladder.band]}</a>:<span className="margin-muted">历史样本待积累</span>;
+  const {points,index,setLadderKey,historyLoading,snapshot,summary}=useMargin(),{date}=useObservation();const syncing=historyLoading||!!summary&&(!date||date>=summary.asOf)&&(!snapshot||isNewerSnapshot(summary,snapshot));const ladder=syncing?null:marginLadder(points,index,metric);
+  return ladder?<a className="metric-mark neutral" href="#margin-reference" onClick={()=>setLadderKey(metric)}>{ladderLabels[metric][ladder.band]}</a>:<span className="margin-muted">{syncing?historyLoading?"读取历史刻度…":"刻度待同步":"历史样本待积累"}</span>;
 }
 export function MarginOverview(){
   const {points,index,summary,loading,error}=useMargin(),{date}=useObservation(),p=!date||date>= (summary?.asOf??'9999')?summary?.latest??points[index]:points[index];
@@ -79,30 +83,32 @@ export function MarginTrendPanel(){
   return <section id="margin-trends" className="margin-trend-panel"><div className="panel-header"><div><h3>融资规模与净买入</h3></div><MarginDownload/></div><MarginCharts/>{!points.length&&<p className="empty">正在读取已核验融资历史…</p>}</section>;
 }
 export function MarginStageSummary(){
-  const {points,index}=useMargin();
+  const {points,index,historyLoading}=useMargin();
   return <section className="panel finance-stage-summary"><div className="panel-header"><div><h3>融资阶梯 · 当前历史位置</h3><p className="fine">截至 {points[index]?.date??'等待数据'}</p></div><a href="#margin-reference">完整阶梯与研究依据</a></div>{(['balance','intensity20','growth20'] as const).map(key=>{
     const ladder=marginLadder(points,index,key),label={balance:'融资规模',intensity20:'融资参与 · 20日平滑',growth20:'20日增速'}[key];
-    return <div className="finance-stage-row" key={key}><div><strong>{label}</strong><MarginDownload metric={key==='balance'?'balance':key==='intensity20'?'intensity':'growth20'} compact/></div>{ladder?<><div className="finance-stage-track">{ladderLabels[key].map((l,i)=><span key={l} className={ladder.band===i?'is-current':''}>{l}</span>)}</div><p className="fine">当前 {key==='balance'?`${wan(ladder.value)} 万亿元`:`${numeric(ladder.value)}%`} · {ladderLabels[key][ladder.band]}</p></>:<p className="fine">所选日前有效历史不足252日，暂不分档。</p>}</div>;
+    return <div className="finance-stage-row" key={key}><div><strong>{label}</strong><MarginDownload metric={key==='balance'?'balance':key==='intensity20'?'intensity':'growth20'} compact/></div>{ladder?<><div className="finance-stage-track">{ladderLabels[key].map((l,i)=><span key={l} className={ladder.band===i?'is-current':''}>{l}</span>)}</div><p className="fine">当前 {key==='balance'?`${wan(ladder.value)} 万亿元`:`${numeric(ladder.value)}%`} · {ladderLabels[key][ladder.band]}</p></>:<p className="fine">{historyLoading?"正在读取历史刻度…":"所选日前有效历史不足252日，暂不分档。"}</p>}</div>;
   })}</section>;
 }
 function MarginCharts(){
-  const {points,index,pick}=useMargin(),[period,setPeriod]=useUrlState<string>('marginRange','6m',rangeKeys),[hover,setHover]=useState<number|null>(null);
-  const selection=selectChartRange(points,period),shown=selection.points,from=points.length-shown.length,
-    requested=hover??Math.max(from,Math.min(index,points.length-1)),active=requested-from,focus=shown[active];
-  return <div className="margin-chart-area"><ChartRange label="融资图表时间尺度" value={period} onChange={key=>{setPeriod(key);setHover(null);}}/><RangeCoverage selection={selection}/>
-    <div className="chart-focus-readout" role="status">{focus?<><strong>{focus.date}</strong><span>融资余额 <b>{yi(focus.balance)} 亿元</b></span><span>净买入 <b>{signed(focus.net/1e8)} 亿元</b></span><span>20 日净买入 <b>{focus.net20===undefined?"—":`${signed(focus.net20/1e8)} 亿元`}</b></span>{index<from&&<span className="readout-date-note">所选日期早于当前区间，已定位区间内首日</span>}</>:<span>暂无已核验的融资记录</span>}</div>
+  const {points}=useMargin(),{date}=useObservation(),[period,setPeriod]=useUrlState<string>('marginRange','6m',rangeKeys);
+  const selection=useMemo(()=>selectChartRange(points,period,undefined,date??undefined),[points,period,date]),shown=selection.points;
+  const {active,hover,locked,focus,pin,clear,onHover}=useChartFocus(shown,date);
+  const plot=useMemo(()=>({dates:shown.map(p=>p.date),lines:[{key:'balance',label:'融资余额',color:'#87c6ee',values:shown.map(p=>p.balance/1e8)}],bars:{label:'当日融资净买入',values:shown.map(p=>p.net/1e8)}}),[shown]);
+  return <div className="margin-chart-area">
+    <div className="chart-focus-readout" role="status">{focus?<><strong>{focus.date}</strong><span>融资余额 <b>{yi(focus.balance)} 亿元</b></span><span>净买入 <b>{signed(focus.net/1e8)} 亿元</b></span><span>20日净买入 <b>{focus.net20===undefined?'—':`${signed(focus.net20/1e8)} 亿元`}</b></span>{!locked&&hover===null&&date&&date!==focus.date&&<span className="readout-date-note">所选日无记录，定位最近有效日</span>}</>:<span>暂无已核验的融资记录</span>}</div>
+    <ChartSelectionActions date={focus?.date} locked={locked} onClear={clear}/>
+<ChartRange label="融资图表时间尺度" value={period} onChange={key=>{setPeriod(key);clear();}}/><RangeCoverage selection={selection}/>
     <div className="combined-legend"><span><i/>融资余额</span><span className="bar-key"><i/>当日净买入</span></div>
-    <TimeSeriesPlot dates={shown.map(p=>p.date)} lines={[{key:'balance',label:'融资余额',color:'#87c6ee',values:shown.map(p=>p.balance/1e8)}]} bars={{label:'当日融资净买入',values:shown.map(p=>p.net/1e8)}} leftLabel="左轴：融资余额 · 亿元" rightLabel="右轴：净买入 · 亿元" label="融资余额与净买入同日对比" includeZero={false} active={active} onHover={i=>setHover(i===null?null:from+i)} onSelect={i=>pick(from+i)}/>
-    {!!shown.length&&<label className="chart-scrubber"><span>拖动核对交易日</span><input type="range" min={0} max={shown.length-1} step={1} value={Math.max(0,Math.min(active,shown.length-1))} style={{"--scrub-progress":`${Math.max(0,active)/Math.max(1,shown.length-1)*100}%`} as CSSProperties} onChange={e=>{setHover(null);pick(from+Number(e.currentTarget.value));}} aria-label="选择融资与杠杆交易日"/><strong>{focus?.date??"无历史记录"}</strong></label>}
+    <TimeSeriesPlot dates={plot.dates} lines={plot.lines} bars={plot.bars} leftLabel="左轴：融资余额 · 亿元" rightLabel="右轴：净买入 · 亿元" label="融资余额与净买入同日对比" includeZero={false} active={active} onHover={onHover} onSelect={pin} tooltipUnit="亿元" locked={locked} onClear={clear}/>
+    {!!shown.length&&<label className="chart-scrubber"><span>拖动精调交易日</span><input type="range" min={0} max={shown.length-1} step={1} value={Math.max(0,active)} style={{"--scrub-progress":`${Math.max(0,active)/Math.max(1,shown.length-1)*100}%`} as CSSProperties} onChange={e=>pin(Number(e.currentTarget.value))} aria-label="选择融资与杠杆交易日"/><strong>{focus?.date??"无历史记录"}</strong></label>}
   </div>;
 }
 
 export default function MarginPanel(){
-  const {snapshot,points,index,loading,error,refresh,marketDate,setLadderKey}=useMargin(),p=points[index];
-  return <section className="panel margin-panel" id="margin"><div className="fold-content"><div className="panel-header"><p className="panel-date">统计 {p?.date??"等待数据"}</p>
-    <div className="flow-actions"><SectionInfo label="融资与杠杆"><p className="fine margin-proxy-note"><strong>口径：</strong>融资买入包含股票、ETF 等证券；分母为腾讯沪深指数所带的股票市场成交额，因此“交易强度”是可比历史代理比值，不是严格股票融资占比，不与股票专属占比阈值混用。净偿还可来自现金还款，不等同卖股流出。</p><p>线柱共用交易日，融资余额和净买入使用各自纵轴；融资余额增速为相对20个交易日前的变化。</p>{snapshot&&p&&<><p>核验时间：{new Date(snapshot.generatedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})}（北京时间）。</p><p>余额与买入、偿还历史：<a href={marginSources.em} target="_blank" rel="noreferrer">东方财富交易所汇总记录</a>；<a href={marginSources.sh} target="_blank" rel="noreferrer">上交所</a>核验 {snapshot.checks.officialSh} 日的余额、买入和两融合计，<a href={marginSources.sz} target="_blank" rel="noreferrer">深交所</a>核验日 {snapshot.checks.officialSzDates.join("、")}{snapshot.checks.backupSz&&<>；<a href={marginSources.backup} target="_blank" rel="noreferrer">益盟备用核验</a> {snapshot.checks.backupSz.dates.join("、")}（深市单独统计；按 0.01 亿元公布精度核对余额、买入、融券及两融合计，官方历史锚点 {snapshot.checks.backupSz.anchorDate}；不替换东方财富元级原值）</>}；同日股票行情：<a href={marginSources.tencent} target="_blank" rel="noreferrer">腾讯财经</a>。源最新日期：沪 {snapshot.sourceDates.sh}、深 {snapshot.sourceDates.sz}。采集 {snapshot.checks.requests} 次请求／{snapshot.checks.seconds.toFixed(2)} 秒；独立脚本，无大模型参与。</p>{(p.sh.repayInferred||p.sz.repayInferred)&&<p>所选日使用交易所备用模式，偿还额由前日余额、买入和当日余额推算，净买入反映负债变化。深市按官方公布精度；CSV 保留沪市偿还原值及推算标记，供核对差异。</p>}{marketDate&&snapshot.asOf<marketDate&&<p>行情 {marketDate}；融资最新完整数据 {snapshot.asOf}。融资沪深按共同统计日合并，交易所发布可能晚于行情。</p>}</>}</SectionInfo><MarginDownload/><button className="data-export icon-only" onClick={refresh} disabled={loading} aria-label="刷新融资数据"><RefreshCw size={14} className={loading?"spinning":""}/></button></div></div>
-    {p&&snapshot?<><div className="margin-session"><strong>融资统计 · {p.date}</strong><span>{snapshot.asOf!==p.date&&<>最新完整数据 {snapshot.asOf} · </>}{points.length} 日历史</span></div>
-      {snapshot.collection?.state==="pending"&&<p className="fine margin-date-note" role="status">数据源暂时不可达，自动补采中；当前保留 {snapshot.asOf} 已核验数据。最近尝试：{new Date(snapshot.collection.checkedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})}（北京时间）。</p>}
+  const {snapshot:stored,summary,points,index,loading,error,refresh,marketDate,setLadderKey}=useMargin(),{date}=useObservation();
+  const snapshot=summary&&(!date||date>=summary.asOf)&&(!stored||isNewerSnapshot(summary,stored))?null:stored,p=snapshot?points[index]:!date||date>=(summary?.asOf??'9999')?summary?.latest:points[index];
+  return <section className="panel margin-panel" id="margin"><div className="fold-content">    {p?<><div className="margin-session"><strong>融资统计 · {p.date}</strong><span>{snapshot&&snapshot.asOf!==p.date&&<>最新完整数据 {snapshot.asOf} · </>}{snapshot?.history.length??summary?.coverage.sessions??0} 日历史</span></div>
+      {(snapshot??summary)?.collection?.state==="pending"&&<p className="fine margin-date-note" role="status">数据源暂时不可达，自动补采中；当前保留 {(snapshot??summary)?.asOf} 已核验数据。最近尝试：{new Date((snapshot??summary)!.collection!.checkedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})}（北京时间）。</p>}
 
 
       <div className="margin-cards">
@@ -113,6 +119,7 @@ export default function MarginPanel(){
       </div>
 
     </>:<p className="empty">{loading?"正在读取已核验融资历史…":"暂无通过校验的融资数据"}</p>}
+    <div className="metric-utilities"><div className="flow-actions"><SectionInfo label="融资与杠杆"><p className="fine margin-proxy-note"><strong>口径：</strong>融资买入包含股票、ETF 等证券；分母为腾讯沪深指数所带的股票市场成交额，因此“交易强度”是可比历史代理比值，不是严格股票融资占比，不与股票专属占比阈值混用。净偿还可来自现金还款，不等同卖股流出。</p><p>线柱共用交易日，融资余额和净买入使用各自纵轴；融资余额增速为相对20个交易日前的变化。</p>{snapshot&&p&&<><p>核验时间：{new Date(snapshot.generatedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})}（北京时间）。</p><p>余额与买入、偿还历史：<a href={marginSources.em} target="_blank" rel="noreferrer">东方财富交易所汇总记录</a>；<a href={marginSources.sh} target="_blank" rel="noreferrer">上交所</a>核验 {snapshot.checks.officialSh} 日的余额、买入和两融合计，<a href={marginSources.sz} target="_blank" rel="noreferrer">深交所</a>核验日 {snapshot.checks.officialSzDates.join("、")}{snapshot.checks.backupSz&&<>；<a href={marginSources.backup} target="_blank" rel="noreferrer">益盟备用核验</a> {snapshot.checks.backupSz.dates.join("、")}（深市单独统计；按 0.01 亿元公布精度核对余额、买入、融券及两融合计，官方历史锚点 {snapshot.checks.backupSz.anchorDate}；不替换东方财富元级原值）</>}；同日股票行情：<a href={marginSources.tencent} target="_blank" rel="noreferrer">腾讯财经</a>。源最新日期：沪 {snapshot.sourceDates.sh}、深 {snapshot.sourceDates.sz}。采集 {snapshot.checks.requests} 次请求／{snapshot.checks.seconds.toFixed(2)} 秒；独立脚本，无大模型参与。</p>{(p.sh.repayInferred||p.sz.repayInferred)&&<p>所选日使用交易所备用模式，偿还额由前日余额、买入和当日余额推算，净买入反映负债变化。深市按官方公布精度；CSV 保留沪市偿还原值及推算标记，供核对差异。</p>}{marketDate&&snapshot.asOf<marketDate&&<p>行情 {marketDate}；融资最新完整数据 {snapshot.asOf}。融资沪深按共同统计日合并，交易所发布可能晚于行情。</p>}</>}</SectionInfo><MarginDownload/><button className="data-export icon-only" onClick={refresh} disabled={loading} aria-label="刷新融资数据"><RefreshCw size={14} className={loading?"spinning":""}/></button></div></div>
     {error&&<p className="fine" role="status">{error}</p>}
   </div></section>;
 }
