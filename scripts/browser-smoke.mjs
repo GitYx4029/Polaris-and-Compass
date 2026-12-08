@@ -86,7 +86,7 @@ try{
   offlineData=true;await page.goto(url,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>/\d/.test(document.querySelector('.metric.primary .big')?.textContent??''));
   await page.locator('#tab-finance').click();await page.waitForFunction(()=>/本机.*缓存/.test(document.getElementById('finance')?.textContent??''));
-  assert(await page.locator('#finance .big').count()>0);
+  assert.match(await page.locator('#finance .margin-number').first().innerText(),/\d/);
   record('a return visit with both data channels unavailable retains verified caches and shows cache status');
   assert.deepEqual(pageErrors,[],'Unexpected browser runtime errors');
   await context.close();

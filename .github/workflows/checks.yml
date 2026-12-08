@@ -2,8 +2,6 @@ name: Verify changes
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [fix/daily-data-and-interactions]
 permissions:
   contents: read
 concurrency:
