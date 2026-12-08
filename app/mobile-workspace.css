@@ -202,9 +202,9 @@
  .daily-comparison-scroll th,.daily-comparison-scroll td{padding:9px 10px}
  .comparison-table-pages{justify-content:space-between}
  .dashboard-layout .etf-workspace>.etf-key-metrics{gap:3px}
- .dashboard-layout .etf-workspace>.etf-key-metrics>div{padding:3px 5px}
- .dashboard-layout .etf-workspace>.etf-key-metrics>div>span{font-size:13px;white-space:nowrap}
- .dashboard-layout .etf-workspace>.etf-key-metrics strong{font-size:clamp(18px,4.8vw,24px);letter-spacing:-.3px}
+ .dashboard-layout .etf-workspace>.etf-key-metrics>div{padding:3px 0}
+ .dashboard-layout .etf-workspace>.etf-key-metrics>div>span{font-size:13px;white-space:nowrap;gap:0}
+ .dashboard-layout .etf-workspace>.etf-key-metrics strong{font-size:clamp(16px,4.8vw,22px);letter-spacing:-.4px}
  .dashboard-layout .etf-workspace>.etf-key-metrics strong small{display:block;margin:2px 0 0;font-size:12px;letter-spacing:0}
  .dashboard-layout .etf-workspace>.etf-key-metrics button{position:absolute;bottom:0;right:3px;opacity:.65}
  .dashboard-layout .etf-utility-toolbar .flow-actions{width:auto;margin-left:auto}
@@ -214,8 +214,3 @@
 .dashboard-layout :is(.metric-utilities,.overview-utility-toolbar) .data-export{font-size:13px;color:var(--view-muted);background:transparent}
 
 .daily-comparison-scroll td[data-direction=positive]{color:#80dfc4}.daily-comparison-scroll td[data-direction=negative]{color:#dfb77b}
-@media(max-width:650px){
- .dashboard-layout .etf-workspace>.etf-key-metrics>div{padding:3px 0}
- .dashboard-layout .etf-workspace>.etf-key-metrics strong{font-size:18px;letter-spacing:-.4px}
- .dashboard-layout .etf-workspace>.etf-key-metrics>div>span{gap:0}
-}

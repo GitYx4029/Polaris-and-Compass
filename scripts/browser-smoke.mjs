@@ -108,7 +108,10 @@ try{
         const heading=await page.getByRole('heading',{name:'汇金相关宽基 ETF 观察',exact:true}).boundingBox(),metrics=await page.locator('#etf-basket>.etf-key-metrics').boundingBox(),utility=await page.locator('#etf-basket>.etf-utility-toolbar').boundingBox();
         assert(metrics&&heading&&metrics.y>=heading.y+heading.height&&metrics.y<heading.y+heading.height+30,'ETF values are not immediately below their title');
         assert(utility.y>=metrics.y+metrics.height,'ETF utilities precede the primary values');
-        assert(await page.locator('#etf-basket>.etf-key-metrics').evaluate(e=>[...e.children].every(c=>c.scrollWidth<=c.clientWidth+1)),`ETF headline values overflow at ${width}px: ${JSON.stringify(await page.locator('#etf-basket>.etf-key-metrics').evaluate(e=>[...e.children].map(c=>({width:c.clientWidth,scroll:c.scrollWidth,text:c.textContent,valueWidth:c.querySelector('strong')?.clientWidth,font:getComputedStyle(c.querySelector('strong')).fontSize}))))}`);
+        for(const pool of ['all','core']){
+          await page.getByLabel('选择ETF观察组',{exact:true}).selectOption(pool);
+          assert(await page.locator('#etf-basket>.etf-key-metrics').evaluate(e=>[...e.children].every(c=>c.scrollWidth<=c.clientWidth+1)),`ETF headline values overflow at ${width}px: ${JSON.stringify(await page.locator('#etf-basket>.etf-key-metrics').evaluate(e=>[...e.children].map(c=>({width:c.clientWidth,scroll:c.scrollWidth,text:c.textContent,valueWidth:c.querySelector('strong')?.clientWidth,font:getComputedStyle(c.querySelector('strong')).fontSize}))))}`);
+        }
       }
       if(tab==='resources'){
         for(const id of ['guide-daily','guide-rolling','guide-heat','margin-reference','guide-etf-basket']){
