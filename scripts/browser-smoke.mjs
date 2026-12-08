@@ -61,14 +61,14 @@ try{
       const bounds=await page.locator(`#tab-${tab}`).boundingBox();assert(bounds.y>=0&&bounds.y+bounds.height<=845,'Bottom navigation is obscured');
       if(tab==='today'){
         const grid=page.locator('#overview-periods .period-grid');
-        assert(await grid.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'Period values require horizontal scrolling');
+        assert(await grid.evaluate(e=>e.scrollWidth<=e.clientWidth+1),`Period values require horizontal scrolling: ${JSON.stringify(await grid.evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth,cells:[...e.children].map(c=>({width:c.clientWidth,scroll:c.scrollWidth,text:c.textContent}))})))}`);
         const cells=await grid.locator(':scope > div').evaluateAll(es=>es.map(e=>e.getBoundingClientRect().top));
         assert.equal(cells.filter(y=>Math.abs(y-cells[0])<2).length,3,'Mobile period values should wrap three per row');
       }
       if(tab==='resources'){
         for(const id of ['guide-daily','guide-rolling','guide-heat','margin-reference','guide-etf-basket']){
           const box=await page.locator(`#${id}>summary`).boundingBox();
-          assert(box&&box.y>=0&&box.y+box.height<775,`${width}px reference topic ${id} is outside the first screen`);
+          assert(box&&box.y>=0&&box.y+box.height<775,`${width}px reference topic ${id} is outside the first screen: ${JSON.stringify(box)}`);
         }
       }
       if(tab==='finance')assert.equal(await page.getByRole('heading',{name:'融资与杠杆',exact:true}).count(),0,'Repeated financing heading');

@@ -152,3 +152,9 @@
  .dashboard-layout .chart-range>button{flex:1 0 calc(33.333% - 5px);min-width:0;min-height:36px;padding-inline:5px;text-align:center}
  .dashboard-layout :is(.trend-explorer .chart-tabs,.etf-section-tabs,.basket-mode-tabs){flex-wrap:wrap;overflow:visible}
 }
+
+@media(max-width:650px){
+ .dashboard-layout .basket-periods .period-grid>div{padding:8px 4px}
+ .dashboard-layout .basket-periods .period-grid strong{font-size:16px;letter-spacing:-.5px;display:block}
+ .dashboard-layout .basket-periods .period-grid>div>span{white-space:normal;min-width:0}
+}
