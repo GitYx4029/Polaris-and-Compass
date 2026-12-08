@@ -1,22 +1,14 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {Download,RefreshCw} from "lucide-react";
-import {dataUrls,isNewerSnapshot,readCachedSnapshot,readVerifiedSnapshot,writeCachedSnapshot} from "@/lib/dataDelivery";
+import {isNewerSnapshot,readCachedSnapshot,readVerifiedSnapshot,writeCachedSnapshot} from "@/lib/dataDelivery";
 import {useObservation} from "./ObservationContext";
 import {asOfIndex} from "@/lib/observation";
 import SectionInfo from './SectionInfo';
 import {navigationGroups} from "@/lib/navigation";
-import {validEtfFlows,type EtfFlowSnapshot,type EtfFlowRow} from "@/lib/etfFlows";
+import {startSnapshotPolling} from '@/lib/refreshPolicy';
+import {validEtfFlows,parseEtfFlowArchive,type EtfFlowArchive,type EtfFlowSnapshot,type EtfFlowRow} from "@/lib/etfFlows";
 
-async function readFile(name:string):Promise<unknown>{
-  for(const url of dataUrls(name)){
-    try{
-      const response=await fetch(url,{cache:"no-cache",signal:AbortSignal.timeout(7000)});
-      if(response.ok)return await response.json();
-    }catch{/* Keep the previously verified data visible. */}
-  }
-  throw new Error("ETF 榜单暂时无法读取");
-}
 const number=(value:number)=>value.toLocaleString("zh-CN",{minimumFractionDigits:2,maximumFractionDigits:2});
 function saveCsv(snapshots:EtfFlowSnapshot[],row?:EtfFlowRow){
   const field=(value:string|number|boolean)=>`"${String(value).replace(/"/g,'""')}"`;
@@ -48,33 +40,40 @@ export default function EtfFlows({refreshKey,marketDate}:{refreshKey?:string;mar
     const cached=readCachedSnapshot<EtfFlowSnapshot>("polaris-etf-flows-v1",value=>{
       if(!validEtfFlows(value))throw Error("ETF 榜单缓存未通过核验");
     });
-    if(cached)setSnapshot(previous=>!previous||isNewerSnapshot(cached,previous)?cached:previous);
+    if(cached)setSnapshot(previous=>!previous||!isNewerSnapshot(previous,cached)?cached:previous);
     try{
       const result=await readVerifiedSnapshot<EtfFlowSnapshot>("etf-flows.json",value=>{
         if(!validEtfFlows(value))throw Error("ETF 榜单未通过日期、排名与成交额校验");
-      },{cached,signal,timeoutMs:7000});
+      },{cached,signal,timeoutMs:7000,onVerified:next=>{
+        setSnapshot(previous=>!previous||!isNewerSnapshot(previous,next.data)?next.data:previous);
+        if(next.source!=="cache")writeCachedSnapshot("polaris-etf-flows-v1",next.data);
+      }});
       if(!signal?.aborted){
-        setSnapshot(previous=>!previous||isNewerSnapshot(result.data,previous)?result.data:previous);
+        setSnapshot(previous=>!previous||!isNewerSnapshot(previous,result.data)?result.data:previous);
         if(result.source!=="cache")writeCachedSnapshot("polaris-etf-flows-v1",result.data);
-        setError(result.stale?"榜单网络暂不可用，当前展示本机最近一次已核验缓存。":"");
+        setError(result.stale?"榜单当前为本机已核验缓存，最新发布状态待确认。":"");
       }
     }catch(e){if(!signal?.aborted)setError(e instanceof Error?e.message:"ETF 榜单获取失败");}
     finally{if(!signal?.aborted)setLoading(false);}
   },[]);
   useEffect(()=>{const controller=new AbortController();void refresh(controller.signal);
     const again=()=>{setArchive(null);void refresh(controller.signal);};document.addEventListener("polaris:refresh",again);
-    const timer=setInterval(()=>{if(!document.hidden)void refresh(controller.signal);},900000);
-    return()=>{controller.abort();clearInterval(timer);document.removeEventListener("polaris:refresh",again);};},[refresh]);
+    const stop=startSnapshotPolling(()=>refresh(controller.signal));
+    return()=>{controller.abort();stop();document.removeEventListener("polaris:refresh",again);};},[refresh]);
   useEffect(()=>{setArchive(null);},[latestSnapshot?.asOf]);
   const archiveRequest=useRef<Promise<EtfFlowSnapshot[]>|null>(null);
   const readArchive=useCallback(()=>{
-    if(!archiveRequest.current)archiveRequest.current=readFile("etf-flows-history.json").then(value=>{
-      const a=value as {schemaVersion:number;sessions:unknown[]};
-      if(a.schemaVersion!==1||!Array.isArray(a.sessions)||!a.sessions.length||!a.sessions.every(validEtfFlows))throw Error("历史榜单未通过核验");
-      const sessions=a.sessions as EtfFlowSnapshot[];
-      if(sessions.some((s,i)=>i>0&&s.asOf<=sessions[i-1].asOf))throw Error("历史榜单日期顺序异常");
-      return sessions;
-    }).finally(()=>{archiveRequest.current=null;});
+    if(!archiveRequest.current){
+      const key='polaris-etf-archive-v1';
+      const validate=(value:unknown)=>{
+        const parsed=parseEtfFlowArchive(value),metadata=value as EtfFlowArchive;
+        if(parsed.asOf!==metadata.asOf||parsed.generatedAt!==metadata.generatedAt)throw Error('历史榜单缓存日期不一致');
+      };
+      archiveRequest.current=readVerifiedSnapshot<EtfFlowArchive>('etf-flows-history.json',validate,{
+        cached:readCachedSnapshot<EtfFlowArchive>(key,validate),normalize:parseEtfFlowArchive,
+        onVerified:next=>{setArchive(next.data.sessions);if(next.source!=='cache')writeCachedSnapshot(key,next.data);},
+      }).then(result=>result.data.sessions).finally(()=>{archiveRequest.current=null;});
+    }
     return archiveRequest.current;
   },[]);
   useEffect(()=>{

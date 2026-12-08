@@ -1,4 +1,7 @@
 "use client";
+import useUrlState from './useUrlState';
+import {rangeKeys} from '@/lib/observationUrl';
+
 import {useMemo,useState,type CSSProperties,type ReactNode} from 'react';
 import {Download} from 'lucide-react';
 import type {Day} from '@/lib/market';
@@ -15,7 +18,7 @@ const number=(v:number|null)=>v==null?'—':v.toLocaleString('zh-CN',{minimumFra
 type Props={days:Day[];details:readonly TurnoverDetail[];fund?:ReadonlyMap<string,number>|null;provisional:string|null;source?:string;checkedAt?:string;download:(key:TurnoverKey)=>ReactNode};
 export default function MarketComparison({days,details,fund,provisional,source,checkedAt,download}:Props){
   const {date,selectDate}=useObservation();
-  const [period,setPeriod]=useState('1y'),[visible,setVisible]=useState<TurnoverKey[]>(turnoverSeries.map(s=>s.key)),[hover,setHover]=useState<number|null>(null);
+  const [period,setPeriod]=useUrlState<string>('marketRange','1y',rangeKeys),[visible,setVisible]=useState<TurnoverKey[]>(turnoverSeries.map(s=>s.key)),[hover,setHover]=useState<number|null>(null);
   const all=useMemo(()=>turnoverComparison(days,details,fund,provisional),[days,details,fund,provisional]);
   const selection=selectChartRange(all,period),points=selection.points,selected=nearestObservationIndex(points,date),active=hover??selected,focus=points[active];
   const shown=turnoverSeries.filter(s=>visible.includes(s.key)),sources=points.filter(p=>p.etfReferenceUrl);

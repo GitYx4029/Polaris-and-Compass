@@ -1,8 +1,11 @@
 "use client";
+import useUrlState from './useUrlState';
+import {rangeKeys} from '@/lib/observationUrl';
+
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Copy, Download, RefreshCw, Share2, X } from "lucide-react";
-import { composeDays, parseTencent, type Day, type MarketRow } from "@/lib/market";
+import { composeDays, parseTencent, validateMarketSnapshot, type Day, type MarketRow } from "@/lib/market";
 import { investorQuotes, quoteIndexAt } from "@/lib/investorQuotes";
 import { isCloseConfirmed, nextScheduledRefresh } from "@/lib/refreshSchedule";
 import { saveQuotePng, type ShareDatum } from "@/lib/quoteImage";
@@ -91,18 +94,13 @@ function browserKline(symbol: "sh000001"|"sz399001"|"sh510300") {
   });
 }
 
-function validateMarketSnapshot(value:unknown):asserts value is Snapshot{
-  const snapshot=value as Snapshot;
-  if(!Array.isArray(snapshot?.history)||snapshot.history.length<20||!/^\d{4}-\d\d-\d\d$/.test(snapshot.asOf))throw new Error("快照格式异常");
-  const latest=snapshot.history.at(-1);
-  const todayChina=new Date(Date.now()+8*3600_000).toISOString().slice(0,10);
-  if(latest?.date!==snapshot.asOf||snapshot.asOf>todayChina||!Number.isFinite(latest.sh)||latest.sh<=0||!Number.isFinite(latest.sz)||latest.sz<=0)throw new Error("快照交易日不一致");
-  if(!Number.isFinite(Date.parse(snapshot.generatedAt)))throw new Error("快照核验时间异常");
-}
-async function fetchSnapshot():Promise<VerifiedSnapshot<Snapshot>|null>{
+async function fetchSnapshot(onVerified:(delivery:VerifiedSnapshot<Snapshot>)=>void):Promise<VerifiedSnapshot<Snapshot>|null>{
   const cached=readCachedSnapshot<Snapshot>("polaris-market-v1",validateMarketSnapshot);
   try{
-    const result=await readVerifiedSnapshot<Snapshot>("market-snapshot.json",validateMarketSnapshot,{cached,timeoutMs:8000});
+    const result=await readVerifiedSnapshot<Snapshot>("market-snapshot.json",validateMarketSnapshot,{cached,timeoutMs:8000,onVerified:delivery=>{
+      if(delivery.source!=="cache")writeCachedSnapshot("polaris-market-v1",delivery.data);
+      onVerified(delivery);
+    }});
     if(result.source!=="cache")writeCachedSnapshot("polaris-market-v1",result.data);
     return result;
   }catch{return null}
@@ -113,7 +111,7 @@ function resultFromSnapshot(snapshot:Snapshot,delivery?:VerifiedSnapshot<Snapsho
   const source=delivery?.source==="cache"?"本机已核验缓存（腾讯历史行情）":
     delivery?.source==="same-origin"?"同源发布快照（腾讯历史行情）":"独立数据服务快照（腾讯历史行情）";
   return {days,quoteAt:snapshot.quoteAt??[null,null],source:source+(delivery?.stale?"，网络待恢复":""),
-    checkedAt:new Date().toISOString(),snapshot,etf300:null};
+    checkedAt:snapshot.generatedAt,snapshot,etf300:null};
 }
 
 async function fetchLiveRows():Promise<{rows:MarketRow[];quoteAt:(string|null)[];source:string}>{
@@ -138,9 +136,8 @@ async function fetchLiveRows():Promise<{rows:MarketRow[];quoteAt:(string|null)[]
 async function loadMarket(onSnapshot:(interim:Result)=>void):Promise<Result> {
   // Start verified delivery and live quotes together. A same-origin snapshot or
   // verified cache can render without waiting for the independent service.
-  const snapshotPromise=fetchSnapshot().then(snapshot=>{
-    if(snapshot){try{onSnapshot(resultFromSnapshot(snapshot.data,snapshot))}catch{}}
-    return snapshot;
+  const snapshotPromise=fetchSnapshot(snapshot=>{
+    try{onSnapshot(resultFromSnapshot(snapshot.data,snapshot))}catch{}
   });
   const livePromise=fetchLiveRows().then(value=>({value,error:null})).catch(error=>({value:null,error}));
   const [{value:live,error},delivery]=await Promise.all([livePromise,snapshotPromise]);
@@ -246,7 +243,7 @@ function quoteShareText(quote:typeof investorQuotes[number]) {
 
 function Chart({data}:{data:Day[]}) {
   const {date,selectDate}=useObservation();
-  const [period,setPeriod]=useState("1y"),[hover,setHover]=useState<number|null>(null);
+  const [period,setPeriod]=useUrlState<string>('rollingRange','1y',rangeKeys),[hover,setHover]=useState<number|null>(null);
   const selection=selectChartRange(data.filter(d=>d.roll20!==undefined),period),pts=selection.points;
   const picked=nearestObservationIndex(pts,date),active=hover??picked,selected=pts[active];
   return <div className="rolling-chart-view"><ChartRange label="滚动累计时间尺度" value={period} onChange={key=>{setPeriod(key);setHover(null);}}/><RangeCoverage selection={selection}/>

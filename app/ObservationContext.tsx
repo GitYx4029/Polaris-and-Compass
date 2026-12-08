@@ -1,12 +1,12 @@
 "use client";
 import {createContext,useCallback,useContext,useEffect,useState,type ReactNode} from 'react';
 import {navigationGroups,viewForAnchor,type WorkspaceView} from '@/lib/navigation';
+import {readUrlValue} from '@/lib/observationUrl';
 type ObservationState={view:WorkspaceView;date:string|null;selectDate:(date:string|null)=>void;navigate:(view:WorkspaceView)=>void};
 const Context=createContext<ObservationState|null>(null);
 export function useObservation(){const s=useContext(Context);if(!s)throw Error('观察上下文缺失');return s;}
 function dateFromUrl(){
-  const value=new URLSearchParams(window.location.search).get('date');
-  return value&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(`${value}T00:00:00Z`))?value:null;
+  return readUrlValue(window.location.search,'date','',undefined,true)||null;
 }
 function urlFor(date:string|null,hash=window.location.hash){
   const url=new URL(window.location.href);

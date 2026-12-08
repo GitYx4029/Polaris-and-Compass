@@ -2,7 +2,8 @@
 export const publicSiteOrigin = "https://a-share-pulse-lxy-0924.reagan-park-6434.chatgpt.site";
 const repositoryBasePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "/Polaris-and-Compass";
 
-export type SnapshotMetadata = { asOf: string; generatedAt: string };
+export type SnapshotMetadata = { asOf: string; generatedAt: string;
+  collection?: object; pending?: object };
 export type SnapshotSource = "service" | "same-origin" | "cache";
 export type VerifiedSnapshot<T> = { data: T; source: SnapshotSource; stale: boolean };
 
@@ -20,8 +21,11 @@ export function dataUrls(
 }
 
 export function isNewerSnapshot<T extends SnapshotMetadata>(candidate: T, current: T): boolean {
+  const candidateTime=Date.parse(candidate.generatedAt),currentTime=Date.parse(current.generatedAt);
+  const statusTime=(value:T)=>Date.parse((value.collection as {checkedAt?:string})?.checkedAt??(value.pending as {checkedAt?:string})?.checkedAt??value.generatedAt);
   return candidate.asOf > current.asOf ||
-    (candidate.asOf === current.asOf && candidate.generatedAt > current.generatedAt);
+    (candidate.asOf === current.asOf && (candidateTime > currentTime ||
+      (candidateTime===currentTime&&statusTime(candidate)>statusTime(current))));
 }
 
 export function readCachedSnapshot<T>(
@@ -47,8 +51,8 @@ export function writeCachedSnapshot(key: string, value: unknown): void {
 
 /**
  * Read every candidate in parallel, validate each payload, then select the newest
- * observation instead of whichever host happened to answer first. A verified
- * cache remains available when every network candidate fails.
+ * observation instead of whichever host happened to answer first. Publish each
+ * verified improvement immediately; the slower host must not hold up rendering.
  */
 export async function readVerifiedSnapshot<T extends SnapshotMetadata>(
   name: string,
@@ -58,10 +62,23 @@ export async function readVerifiedSnapshot<T extends SnapshotMetadata>(
     signal?: AbortSignal;
     timeoutMs?: number;
     fetcher?: typeof fetch;
+    normalize?: (value: unknown) => T;
+    onVerified?: (snapshot: VerifiedSnapshot<T>) => void;
   } = {},
 ): Promise<VerifiedSnapshot<T>> {
   const fetcher = options.fetcher ?? fetch;
   const timeoutMs = options.timeoutMs ?? 8000;
+  let best: VerifiedSnapshot<T> | null = null;
+  if (options.cached) {
+    try {
+      validate(options.cached);
+      best = {data: options.cached, source: 'cache', stale: true};
+    } catch { /* Never display a cache that no longer passes validation. */ }
+  }
+  const publish = () => {
+    if (best && !options.signal?.aborted) options.onVerified?.(best);
+  };
+  publish();
   const attempts = dataUrls(name).map(async (url) => {
     const signals = [AbortSignal.timeout(timeoutMs)];
     if (options.signal) signals.push(options.signal);
@@ -70,23 +87,25 @@ export async function readVerifiedSnapshot<T extends SnapshotMetadata>(
       signal: AbortSignal.any(signals),
     });
     if (!response.ok) throw new Error(`${name} HTTP ${response.status}`);
-    const value: unknown = await response.json();
+    const raw: unknown = await response.json();
+    const value: unknown = options.normalize ? options.normalize(raw) : raw;
     validate(value);
-    return {
+    if (options.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    const candidate = {
       data: value as T,
       source: url.includes("/api/data/") ? "service" as const : "same-origin" as const,
+      stale: false,
     };
+    if (!best || isNewerSnapshot(candidate.data, best.data) ||
+      (best.source === 'cache' && !isNewerSnapshot(best.data,candidate.data) && candidate.data.asOf === best.data.asOf &&
+        Date.parse(candidate.data.generatedAt) === Date.parse(best.data.generatedAt))) {
+      best = candidate;
+      publish();
+    }
+    return candidate;
   });
   const settled = await Promise.allSettled(attempts);
   if (options.signal?.aborted) throw new DOMException("Aborted", "AbortError");
-  const successful = settled.filter((result) => result.status === "fulfilled");
-  let best: VerifiedSnapshot<T> | null = options.cached
-    ? { data: options.cached, source: "cache", stale: successful.length === 0 }
-    : null;
-  for (const result of successful) {
-    const candidate = { ...result.value, stale: false };
-    if (!best || isNewerSnapshot(candidate.data, best.data)) best = candidate;
-  }
   if (best) return best;
   const reasons = settled
     .filter((result) => result.status === "rejected")

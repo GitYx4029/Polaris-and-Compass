@@ -1,0 +1,24 @@
+name: Public data health
+on:
+  schedule:
+    # Beijing weekdays 08:47 / 16:47 / 21:47, including delayed disclosures.
+    - cron: '47 0,8,13 * * 1-5'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: public-data-health
+  cancel-in-progress: false
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check public version, dataset validation, fallback and publication freshness
+        run: node --experimental-strip-types scripts/public-health.mjs

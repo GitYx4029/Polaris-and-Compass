@@ -1,4 +1,7 @@
 "use client";
+import useUrlState from './useUrlState';
+import {rangeKeys} from '@/lib/observationUrl';
+
 import {createContext,useContext,useEffect,useMemo,useState,type CSSProperties,type ReactNode} from "react";
 import {isNewerSnapshot,readCachedSnapshot,readVerifiedSnapshot,writeCachedSnapshot} from "@/lib/dataDelivery";
 import {Download,RefreshCw} from "lucide-react";
@@ -8,6 +11,7 @@ import {selectChartRange} from '@/lib/chartRange';
 import ChartRange,{RangeCoverage} from './ChartRange';
 import TimeSeriesPlot from './TimeSeriesPlot';
 import SectionInfo from './SectionInfo';
+import {startSnapshotPolling} from '@/lib/refreshPolicy';
 import {validateMargin,marginSeries,marginLadder,ladderLabels,marginSources,marginResearch,
   type MarginSnapshot,type MarginPoint,type LadderKey} from "@/lib/margin";
 
@@ -34,18 +38,23 @@ export function MarginProvider({children,marketDate}:{children:ReactNode;marketD
       try{
         const result=await readVerifiedSnapshot<MarginSnapshot>("margin.json",value=>validateMargin(value),{
           cached:cachedNow,signal:controller.signal,timeoutMs:7000,
+          onVerified:next=>{
+            if(!alive)return;
+            setSnapshot(previous=>!previous||!isNewerSnapshot(previous,next.data)?next.data:previous);
+            if(next.source!=="cache")writeCachedSnapshot("polaris-margin-v1",next.data);
+          },
         });
         if(!alive)return;
-        setSnapshot(previous=>!previous||isNewerSnapshot(result.data,previous)?result.data:previous);
+        setSnapshot(previous=>!previous||!isNewerSnapshot(previous,result.data)?result.data:previous);
         if(result.source!=="cache")writeCachedSnapshot("polaris-margin-v1",result.data);
-        setError(result.stale?"融资网络暂不可用，当前展示本机最近一次已核验缓存。":"");
+        setError(result.stale?"融资当前为本机已核验缓存，最新发布状态待确认。":"");
       }catch(e){
         if(controller.signal.aborted)return;
         setError(e instanceof Error?e.message:"融资数据暂时无法读取；保留已核验记录，请稍后刷新。");
       }finally{if(alive)setLoading(false);}
     };
-    void run();const timer=setInterval(()=>{if(document.visibilityState==="visible")void run();},900000);
-    return()=>{alive=false;controller.abort();clearInterval(timer);};
+    void run();const stop=startSnapshotPolling(run);
+    return()=>{alive=false;controller.abort();stop();};
     // Snapshot is deliberately not a dependency: one fetch supplies both panels.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[revision]);
@@ -104,7 +113,7 @@ export function MarginStageSummary(){
   })}</section>;
 }
 function MarginCharts(){
-  const {points,index,pick}=useMargin(),[period,setPeriod]=useState("6m"),[hover,setHover]=useState<number|null>(null);
+  const {points,index,pick}=useMargin(),[period,setPeriod]=useUrlState<string>('marginRange','6m',rangeKeys),[hover,setHover]=useState<number|null>(null);
   const selection=selectChartRange(points,period),shown=selection.points,from=points.length-shown.length,
     requested=hover??Math.max(from,Math.min(index,points.length-1)),active=requested-from,focus=shown[active];
   return <div className="margin-chart-area"><ChartRange label="融资图表时间尺度" value={period} onChange={key=>{setPeriod(key);setHover(null);}}/><RangeCoverage selection={selection}/>

@@ -73,7 +73,7 @@ test('verified cache survives total network failure and is explicitly stale',asy
   }),/暂无可核验数据/);
 });
 
-test('a newer cache is not overwritten by an older network payload after confirmation',async()=>{
+test('a newer cache is not overwritten or falsely confirmed by an older network payload',async()=>{
   const cached=snapshot('2026-12-04',{valid:true});
   const result=await readVerifiedSnapshot('margin.json',validate,{
     cached,
@@ -81,7 +81,53 @@ test('a newer cache is not overwritten by an older network payload after confirm
   });
   assert.equal(result.data,cached);
   assert.equal(result.source,'cache');
-  assert.equal(result.stale,false);
+  assert.equal(result.stale,true);
+});
+
+test('a fast verified fallback renders before a hung service, then upgrades to newer data',async()=>{
+  let release;const delayed=new Promise(resolve=>{release=resolve;});
+  const seen=[];
+  const finished=readVerifiedSnapshot('margin.json',validate,{
+    fetcher:async url=>url.startsWith('https://')?delayed:response(snapshot('2026-12-03')),
+    onVerified:value=>seen.push(value),
+  });
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(seen.map(v=>v.data.asOf),['2026-12-03']);
+  release(response(snapshot('2026-12-04')));
+  const latest=await finished;
+  assert.equal(latest.data.asOf,'2026-12-04');
+  assert.deepEqual(seen.map(v=>v.data.asOf),['2026-12-03','2026-12-04']);
+});
+
+test('invalid caches never render and cancellation cannot publish a late response',async()=>{
+  const seen=[];
+  await assert.rejects(readVerifiedSnapshot('margin.json',validate,{
+    cached:snapshot('2026-12-04',{valid:false}),fetcher:async()=>response({},503),onVerified:v=>seen.push(v),
+  }));
+  assert.equal(seen.length,0);
+  const controller=new AbortController();let release;
+  const delayed=new Promise(resolve=>{release=resolve;});
+  const pending=readVerifiedSnapshot('margin.json',validate,{signal:controller.signal,fetcher:async()=>delayed,onVerified:v=>seen.push(v)});
+  controller.abort();release(response(snapshot('2026-12-04')));
+  await assert.rejects(pending,{name:'AbortError'});assert.equal(seen.length,0);
+});
+
+test('an identical published snapshot confirms the cache without relying on timestamp formatting',async()=>{
+  const result=await readVerifiedSnapshot('margin.json',validate,{
+    cached:snapshot('2026-12-04','2026-12-04T10:00:00.000Z'),
+    fetcher:async()=>response(snapshot('2026-12-04','2026-12-04T10:00:00Z')),
+  });
+  assert.equal(result.stale,false);assert.notEqual(result.source,'cache');
+  assert.equal(isNewerSnapshot(snapshot('2026-12-04','2026-12-04T10:00:00+08:00'),snapshot('2026-12-04','2026-12-04T09:00:00Z')),false);
+});
+
+test('pending collection status propagates without rewriting the last verified timestamp',async()=>{
+  const cached=snapshot('2026-12-04'),pending={...cached,collection:{checkedAt:'2026-12-07T12:00:00Z',state:'pending'}};
+  assert(isNewerSnapshot(pending,cached));
+  const result=await readVerifiedSnapshot('margin.json',validate,{cached,fetcher:async()=>response(pending)});
+  assert.equal(result.data.generatedAt,cached.generatedAt);assert.equal(result.data.collection.state,'pending');
+  const retained=await readVerifiedSnapshot('margin.json',validate,{cached:pending,fetcher:async()=>response(cached)});
+  assert.equal(retained.data,pending);assert.equal(retained.stale,true);
 });
 
 test('cache helpers reject malformed data and tolerate storage failures',t=>{

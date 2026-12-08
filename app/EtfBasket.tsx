@@ -1,4 +1,7 @@
 "use client";
+import useUrlState from './useUrlState';
+import {rangeKeys} from '@/lib/observationUrl';
+
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {Download,RefreshCw,ChartNoAxesCombined,ChartBar,Table2} from 'lucide-react';
 import {downloadBasket as download} from '@/lib/basketCsv';
@@ -17,7 +20,7 @@ const amount=(v:number|null)=>v===null?'—':`${v>0?'+':''}${number(v/1e8)}`;
 export default function EtfBasket({active=true}:{active?:boolean}){
  const {data,error,loading,refresh,group,setGroup,points:all,focus}=useBasket();
  const {date}=useObservation();
- const [window,setWindow]=useState('1y'),[start,setStart]=useState(''),[end,setEnd]=useState('');
+ const [window,setWindow]=useUrlState<string>('basketRange','1y',rangeKeys),[start,setStart]=useUrlState<string>('basketStart','',undefined,true),[end,setEnd]=useUrlState<string>('basketEnd','',undefined,true);
  const downloadMenu=useRef<HTMLDetailsElement>(null);
  const [view,setView]=useState<'trend'|'comparison'|'table'>('trend'),[chartMode,setChartMode]=useState<'flow'|'scale'>('flow'),[tableMode,setTableMode]=useState<BasketTableMode>('funds'),[category,setCategory]=useState('全部指数');
  useEffect(()=>{const reveal=(id:string)=>{if(id==='basket-comparison'||id==='basket-periods')setView('comparison');else if(['basket-table','basket-matrix','basket-details'].includes(id)){setView('table');setTableMode(id==='basket-matrix'?'matrix':'funds');setCategory('全部指数');}else if(id==='basket-scale'){setView('trend');setChartMode('scale');}else if(id==='etf-basket'||id==='basket-trend'){setView('trend');setChartMode('flow');}};reveal(location.hash.slice(1));const handler=(e:Event)=>reveal((e as CustomEvent<string>).detail);document.addEventListener('polaris:reveal',handler);return()=>document.removeEventListener('polaris:reveal',handler);},[]);

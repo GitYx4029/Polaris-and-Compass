@@ -1,4 +1,7 @@
 "use client";
+import useUrlState from './useUrlState';
+import {rangeKeys} from '@/lib/observationUrl';
+
 import {useMemo,useState,type CSSProperties} from 'react';
 import type {Day} from '@/lib/market';
 import {useObservation} from './ObservationContext';
@@ -13,7 +16,7 @@ import SectionInfo from './SectionInfo';
 const num=(v:number,d=2)=>v.toLocaleString('zh-CN',{minimumFractionDigits:d,maximumFractionDigits:d});
 export default function OverviewChart({days,provisional,onDownload}:{days:Day[];provisional:string|null;onDownload:()=>void}){
   const {date,selectDate}=useObservation(),basket=useBasket(),margin=useMargin();
-  const [period,setPeriod]=useState('3m'),[mode,setMode]=useState<'baseline'|'basket'|'margin'>('baseline'),[hover,setHover]=useState<number|null>(null);
+  const [period,setPeriod]=useUrlState<string>('overviewRange','3m',rangeKeys),[mode,setMode]=useState<'baseline'|'basket'|'margin'>('baseline'),[hover,setHover]=useState<number|null>(null);
   const selection=selectChartRange(days,period),pts=selection.points;
   const basketByDate=useMemo(()=>new Map(basket.points.map(p=>[p.date,p.net])),[basket.points]);
   const marginByDate=useMemo(()=>new Map(margin.points.map(p=>[p.date,p.net])),[margin.points]);
