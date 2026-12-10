@@ -166,7 +166,8 @@ try{
       if(tab==='finance')assert.equal(await page.getByRole('heading',{name:'融资与杠杆',exact:true}).count(),0,'Repeated financing heading');
     }
   }
-  record('five views fit 340px and 390px with reachable bottom navigation');
+  assert(!/\?checkDetail|全代码段扫描|首屏不自动|待仓库补采|无大模型参与|独立脚本|次请求|当前摘要版本|较新摘要/.test(await page.locator('.dashboard-shell').textContent()),'Internal collection or debug commentary leaked into the user interface');
+  record('five views fit 340px and 390px with reachable bottom navigation; internal process commentary is absent');
   const deep=`${url}?date=2026-12-04&basketGroup=all&basketRange=custom&basketStart=2026-09-01&basketEnd=2026-12-04#basket-table`;
   await page.goto(deep,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.querySelector('[aria-label="选择ETF观察组"]')?.value==='all');

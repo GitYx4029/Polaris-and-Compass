@@ -12,6 +12,6 @@ export default function ChartRange({label,value,onChange,extra=[],children}:{lab
 export function RangeCoverage({selection}:{selection:ChartWindow<{date:string}>}){
   const first=selection.points[0]?.date,last=selection.points.at(-1)?.date;
   return <p className="chart-range-coverage"><span>{selection.label} · {first?`${first} — ${last} · ${selection.points.length} 个交易日`:'所选范围暂无已核验记录'}</span>
-    {selection.partial&&<span className="range-limited">历史不足所选尺度，展示已核验区间</span>}
+    {selection.partial&&<span className="range-limited">历史不足所选尺度，显示可用区间</span>}
   </p>;
 }

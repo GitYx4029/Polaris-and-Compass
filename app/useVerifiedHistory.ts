@@ -28,9 +28,9 @@ export default function useVerifiedHistory<T extends SnapshotMetadata,S extends 
     const receive=(next:VerifiedSnapshot<T>)=>{acceptFull(next.data);if(next.source!=='cache')writeCachedSnapshot(config.cacheKey,next.data);};
     const pending=readVerifiedSnapshot<T>(`${config.name}.json`,config.validateFull,{cached,onVerified:receive}).then(result=>{
       receive(result);
-      if(alive.current)setHistoryError(result.stale?'完整历史使用本机已核验缓存，最新发布状态待确认。':summaryRef.current&&isNewerSnapshot(summaryRef.current,result.data)?`完整历史截至 ${result.data.asOf}，较新摘要等待历史同步。`:'');
+      if(alive.current)setHistoryError(result.stale?'历史数据来自本机缓存，最新状态待确认。':summaryRef.current&&isNewerSnapshot(summaryRef.current,result.data)?`历史数据截至 ${result.data.asOf}，较新日期暂不可用。`:'');
       return result.data;
-    }).catch(error=>{if(alive.current)setHistoryError(String(error));throw error;})
+    }).catch(error=>{if(alive.current)setHistoryError('历史数据暂不可用，请稍后重试。');throw error;})
       .finally(()=>{historyRequest.current=null;if(alive.current)setHistoryLoading(false);});
     historyRequest.current=pending;return pending;
   },[config,acceptFull]);
@@ -41,9 +41,9 @@ export default function useVerifiedHistory<T extends SnapshotMetadata,S extends 
     if(cached)acceptSummary(cached);setLoading(true);
     const receive=(next:VerifiedSnapshot<S>)=>{acceptSummary(next.data);if(next.source!=='cache')writeCachedSnapshot(summaryKey,next.data);};
     const pending=readVerifiedSnapshot<S>(summaryName,config.validateSummary,{cached,onVerified:receive}).then(result=>{
-      receive(result);if(alive.current)setSummaryError(result.stale?'当前为本机已核验缓存，最新发布状态待确认。':'');
+      receive(result);if(alive.current)setSummaryError(result.stale?'当前显示本机缓存，最新状态待确认。':'');
     }).catch(async error=>{
-      if(alive.current)setSummaryError(String(error));
+      if(alive.current)setSummaryError('更新暂不可用，请稍后刷新。');
       // A new or temporarily unavailable summary endpoint cannot remove data.
       try{await ensureHistory();}catch{}
     }).finally(()=>{summaryRequest.current=null;if(alive.current)setLoading(false);});
