@@ -91,6 +91,18 @@ try{
   await checkLocalFocus('#rolling-trend','选择滚动累计交易日','近20交易日累计成交额走势');
   await page.locator('#tab-etf').click();await checkLocalFocus('#etf-basket','选择ETF篮子交易日','ETF每日净申赎与区间累计');
   const basketArea=page.locator('#etf-basket');
+  const etfTabs=page.getByRole('tablist',{name:'ETF资金流观察'});
+  assert.equal(await etfTabs.getByRole('tab').count(),4,'ETF navigation must have four direct destinations');
+  await etfTabs.getByRole('tab',{name:'周期与指数'}).click();
+  await page.locator('#basket-comparison').waitFor({state:'visible'});
+  await etfTabs.getByRole('tab',{name:'逐只明细'}).click();
+  await page.locator('#basket-table').waitFor({state:'visible'});
+  await etfTabs.getByRole('tab',{name:'全市场排行'}).click();
+  await page.locator('#etf-inflows').waitFor({state:'visible'});
+  await etfTabs.getByRole('tab',{name:'宽基趋势'}).click();
+  await page.getByRole('img',{name:'ETF每日净申赎与区间累计',exact:true}).waitFor({state:'visible'});
+  record('ETF four direct destinations work without a nested navigation');
+
   assert.equal(await basketArea.locator('.chart-focus-readout').count(),0,'Redundant ETF readout is still visible');
   const checkBasketScale=async(targetPage=page)=>{
     const tip=targetPage.locator('#etf-basket').getByRole('tooltip');await tip.waitFor();
