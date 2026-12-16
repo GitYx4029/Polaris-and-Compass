@@ -39,7 +39,7 @@ export function MarginProvider({children,marketDate}:{children:ReactNode;marketD
 }
 
 type DownloadMetric="all"|"balance"|"net"|"intensity"|"growth20";
-const exportColumns:Record<DownloadMetric,[string,(p:MarginPoint)=>unknown][]>= {
+const exportColumns:Record<DownloadMetric,[string,(p:MarginPoint)=>unknown][]>={
   all:[],
   balance:[["沪市融资余额(元)",p=>p.sh.balance],["深市融资余额(元)",p=>p.sz.balance],["沪深融资余额(元)",p=>p.balance],
     ["沪深融券余额(元)",p=>p.short],["沪深两融余额(元)",p=>p.total]],
@@ -124,7 +124,7 @@ export default function MarginPanel(){
   </div></section>;
 }
 
-const explanations:Record<LadderKey,string[]>= {
+const explanations:Record<LadderKey,string[]>={
   balance:["融资占用规模处于历史低位；不等于市场底部。","融资占用规模低于多数历史时期；结合增减方向观察。","融资规模接近历史中间水平，单独不指向行情方向。","融资规模相对较大；是否拥挤还需看参与强度。","融资规模处于历史高位；不等于立即见顶。"],
   intensity20:["融资买入相对股票成交较弱；不等于已经见底。","融资参与程度偏低，回升时可观察修复是否持续。","融资参与程度接近历史中间水平，无明确冷热倾向。","融资参与较活跃，可能伴随行情延续，也可能累积拥挤。","融资参与处于历史高位；需结合净买入及价格，不能据此直接判断顶部。"],
   growth20:["余额变化速度处于历史低位；先看实际增幅的正负。","余额变化速度偏低；正值仍是扩张，负值才是收缩。","余额增速接近历史中间水平，不代表风险为零。","余额增速处于较高位置；结合净买入持续性观察。","余额增速处于历史高位；若为正值，说明扩张较快，并非自动卖出信号。"],
