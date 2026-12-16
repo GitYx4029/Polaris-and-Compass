@@ -36,7 +36,7 @@ import {nearestObservationIndex} from '@/lib/observation';
 
 function ObservationHeading({index}:{index:number}) {
   const group=navigationGroups[index];
-  return <div className="section-kicker"><span>{group.number}</span><h2>{group.title}</h2></div>;
+  return <div className="section-kicker"><h2>{group.title}</h2></div>;
 }
 
 type Detail = { date:string;sh:number;sz:number;star?:number;starCheckedAt?:string;starSource?:string;starCount?:number;starActive?:number;etf?:number;etfSh?:number;etfSz?:number;etfCount?:number;etfActive?:number;etfSource?:string;etfCheckedAt?:string;etfReferenceUrl?:string;etf510300?:number|null };
@@ -67,8 +67,8 @@ function rollingMark(value?:number):string|null {
 function heatMark(value?:number):string|null {
   if(value===undefined)return null;
   const percent=value*100;
-  return percent<85?"温度参考 · 地量":percent<=105?"温度参考 · 正常":
-    percent>110&&percent<140?"温度参考 · 过热":percent>=140?"温度参考 · 太热":null;
+  return percent<85?"地量":percent<=105?"正常":
+    percent>110&&percent<140?"过热":percent>=140?"太热":null;
 }
 const historyUrl = "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get";
 
@@ -538,9 +538,9 @@ function Dashboard() {
       {error&&<div className="notice error" role="alert">{error} <button onClick={refresh}>重试</button></div>}
       <section id={navigationGroups[0].id} className="observation-group workspace-view" role="tabpanel" aria-labelledby="tab-today" hidden={view!=="today"}><ObservationHeading index={0}/>
       <div id="overview" className="metrics overview-metrics">
-        <article className="metric primary"><div className="metric-title">沪深两市成交额<DataDownload result={result} metric="total" iconOnly/></div><div className="big">{latest?wan(latest.total):"—"}<span>万亿元</span></div><p className="overview-note">{!latest?(loading?"读取中":"暂无记录"):provisional?"盘中暂计":delta===null?"暂无前日对比":`较上日 ${delta>=0?"+":""}${delta.toFixed(1)}%`}</p><div className="metric-actions"><a href="#guide-daily" aria-label="指南针 · 解读参考"><span className="overview-reference-full">指南针 · 解读参考</span><span className="overview-reference-short" aria-hidden="true">解读参考</span></a></div></article>
-        <article className="metric temperature-metric"><div className="metric-title">资金温度计<DataDownload result={result} metric="heat" iconOnly/></div><div className="big">{heat!==undefined?(heat*100).toFixed(1):"—"}<span>%</span></div><p className="overview-note">{provisional?"待收盘":heat!==undefined?`${heat.toFixed(2)} 倍`:loading?"读取中":"待核实"}</p>{heatMark(heat)&&<a className="metric-mark" href="#guide-heat">{heatMark(heat)}</a>}<div className="metric-actions"><a href="#guide-heat" aria-label="资金温度 · 解读参考"><span className="overview-reference-full">资金温度 · 解读参考</span><span className="overview-reference-short" aria-hidden="true">解读参考</span></a></div></article>
-        <article id="rolling" className="metric rolling-overview"><div className="metric-title">近 20 日累计<DataDownload result={result} metric="roll20" iconOnly/></div><div className="big">{complete?.roll20!==undefined?wan(complete.roll20):"—"}<span>万亿元</span></div><p className="overview-note">{!latest?(loading?"读取中":"暂无记录"):provisional&&complete?`截至 ${complete.date}`:complete?.roll20!==undefined&&completePrev?.roll20!==undefined?`较上一交易日 ${((complete.roll20/completePrev.roll20-1)*100).toFixed(1)}%`:"历史不足20日"}</p>{!provisional&&rollingMark(complete?.roll20)&&<a className="metric-mark" href="#guide-rolling">{rollingMark(complete?.roll20)}</a>}<div className="overview-baseline"><span className="overview-baseline-label">20 日均额</span><span className="overview-baseline-value"><b>{complete?.avg20!==undefined?yi(complete.avg20):"—"}</b><span className="overview-baseline-unit">亿元 / 日</span></span><DataDownload result={result} metric="avg20" iconOnly/></div><div className="metric-actions"><a href="#guide-rolling" aria-label="北极星 · 解读参考"><span className="overview-reference-full">北极星 · 解读参考</span><span className="overview-reference-short" aria-hidden="true">解读参考</span></a><a href="#rolling-trend">查看趋势</a></div></article>
+        <article className="metric primary"><div className="metric-title">沪深两市成交额<DataDownload result={result} metric="total" iconOnly/></div><div className="big">{latest?wan(latest.total):"—"}<span>万亿元</span></div><p className="overview-note">{!latest?(loading?"读取中":"暂无记录"):provisional?"盘中暂计":delta===null?"暂无前日对比":`较上日 ${delta>=0?"+":""}${delta.toFixed(1)}%`}</p></article>
+        <article className="metric temperature-metric"><div className="metric-title">资金温度计<DataDownload result={result} metric="heat" iconOnly/></div><div className="big">{heat!==undefined?(heat*100).toFixed(1):"—"}<span>%</span></div><p className="overview-note">{provisional?"待收盘":heat!==undefined?`较20日均额 ${heat>=1?"+":""}${((heat-1)*100).toFixed(1)}%`:loading?"读取中":"待核实"}</p>{heatMark(heat)&&<a className="metric-mark" href="#guide-heat">{heatMark(heat)}</a>}</article>
+        <article id="rolling" className="metric rolling-overview"><div className="metric-title">近 20 日累计<DataDownload result={result} metric="roll20" iconOnly/></div><div className="big">{complete?.roll20!==undefined?wan(complete.roll20):"—"}<span>万亿元</span></div><p className="overview-note">{!latest?(loading?"读取中":"暂无记录"):provisional&&complete?`截至 ${complete.date}`:complete?.roll20!==undefined&&completePrev?.roll20!==undefined?`较上一交易日 ${((complete.roll20/completePrev.roll20-1)*100).toFixed(1)}%`:"历史不足20日"}</p>{!provisional&&rollingMark(complete?.roll20)&&<a className="metric-mark" href="#guide-rolling">{rollingMark(complete?.roll20)}</a>}<div className="overview-baseline"><span className="overview-baseline-label">20 日均额</span><span className="overview-baseline-value"><b>{complete?.avg20!==undefined?yi(complete.avg20):"—"}</b><span className="overview-baseline-unit">亿元 / 日</span></span><DataDownload result={result} metric="avg20" iconOnly/></div><div className="metric-actions"><a href="#rolling-trend">查看趋势</a></div></article>
         <MarginOverview/>
       </div>
       <DailyQuote quote={dailyQuote} hidden={false} onShare={()=>{shareReturnFocus.current=document.activeElement as HTMLElement;setShareFeedback("");setShareOpen(true);}}/>
@@ -558,7 +558,7 @@ function Dashboard() {
           {metric:"etf",label:"沪深 ETF",value:latestDetail?.etf,note:"",mark:relativeMark(latestDetail?.etf,prevDetail?.etf,etfComparable)},
           {metric:"etf510300",label:"510300",value:etf300??undefined,note:"沪深300ETF华泰柏瑞",mark:relativeMark(etf300,prevEtf300,comparable)}
         ].map((item,index)=><div className={`depth-row depth-${index}`} key={item.label}><div className="depth-name"><div className="depth-heading"><strong>{item.label}</strong>{item.mark&&<span className="metric-mark neutral">{item.mark}</span>}</div>{item.note&&<small>{item.note}</small>}</div>
-          <div className="depth-data"><b>{item.value!==undefined&&item.value!==null?yi(item.value):"—"}</b><span>{item.value!==undefined&&item.value!==null?"亿元":"同日数据待核实"}</span><DataDownload result={result} metric={item.metric as MetricKey} iconOnly/></div>
+          <div className="depth-data"><b>{item.value!==undefined&&item.value!==null?yi(item.value):"—"}</b>{(item.value===undefined||item.value===null)&&<span>待核实</span>}<DataDownload result={result} metric={item.metric as MetricKey} iconOnly/></div>
           <div className="depth-bar"><span style={{width:`${latest&&item.value?Math.max(1,item.value/latest.total*100):0}%`}}/></div></div>)}</div>
         <MarketStructure date={latest?.date} sh={latest?.sh} sz={latest?.sz} star={latestDetail?.star} etf={latestDetail?.etf} single={etf300}/>
 

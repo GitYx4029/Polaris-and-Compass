@@ -74,7 +74,7 @@ export function MarginOverview(){
   return <article className="metric margin-overview"><div className="metric-title">融资净买入<MarginDownload metric="net" compact/></div>
     <div className="big">{p?signed(p.net/1e8):"—"}<span>亿元</span></div>
     <p className="overview-note">{p?`融资统计 ${p.date} · ${p.streak===0?"当日净额为零":`连续 ${Math.abs(p.streak)} 日${p.streak>0?"净买入":"净偿还"}`}`:loading?"加载中…":"暂无已核验数据"}</p>
-    <div className="metric-actions"><a href="#margin">融资明细</a><a href="#margin-method">解读参考</a></div>
+    <div className="metric-actions"><a href="#margin">融资明细</a></div>
     {error&&<p className="fine" role="status">{error}</p>}
   </article>;
 }
@@ -112,10 +112,10 @@ export default function MarginPanel(){
 
 
       <div className="margin-cards">
-        <article className="margin-stat"><div className="margin-stat-title">融资余额<MarginDownload metric="balance" compact/></div><div className="margin-number">{wan(p.balance)}<small>万亿元</small></div><LadderBadge metric="balance"/><p>两融总额 {wan(p.total)} 万亿元<br/>融券余额 {yi(p.short)} 亿元</p><a href="#margin-reference" onClick={()=>setLadderKey("balance")}>规模刻度 · 解读参考</a></article>
-        <article className="margin-stat"><div className="margin-stat-title">融资净买入<MarginDownload metric="net" compact/></div><div className="margin-number">{signed(p.net/1e8)}<small>亿元</small></div><span className="metric-mark neutral">{p.streak===0?"当日净额为零":`连续 ${Math.abs(p.streak)} 日${p.streak>0?"净买入":"净偿还"}`}</span><p>近 5 日 {p.net5===undefined?"—":signed(p.net5/1e8)} 亿元<br/>近 20 日 {p.net20===undefined?"—":signed(p.net20/1e8)} 亿元</p><a href="#margin-method">负债增减 · 解读参考</a></article>
-        <article className="margin-stat"><div className="margin-stat-title">融资交易强度<MarginDownload metric="intensity" compact/></div><div className="margin-number">{p.intensity===undefined?"—":numeric(p.intensity)}<small>% · 代理口径</small></div><LadderBadge metric="intensity20"/><p>20 日平滑值 {p.intensity20===undefined?"—":numeric(p.intensity20)}%</p><a href="#margin-reference" onClick={()=>setLadderKey("intensity20")}>参与刻度 · 解读参考</a></article>
-        <article className="margin-stat"><div className="margin-stat-title">融资余额增速<MarginDownload metric="growth20" compact/></div><div className="margin-number">{p.growth20===undefined?"—":signed(p.growth20)}<small>% / 20 交易日</small></div><LadderBadge metric="growth20"/><a href="#margin-reference" onClick={()=>setLadderKey("growth20")}>增速刻度 · 解读参考</a></article>
+        <article className="margin-stat"><div className="margin-stat-title">融资余额<MarginDownload metric="balance" compact/></div><div className="margin-number">{wan(p.balance)}<small>万亿元</small></div><LadderBadge metric="balance"/><p>两融总额 {wan(p.total)} 万亿元<br/>融券余额 {yi(p.short)} 亿元</p></article>
+        <article className="margin-stat"><div className="margin-stat-title">融资净买入<MarginDownload metric="net" compact/></div><div className="margin-number">{signed(p.net/1e8)}<small>亿元</small></div><span className="metric-mark neutral">{p.streak===0?"当日净额为零":`连续 ${Math.abs(p.streak)} 日${p.streak>0?"净买入":"净偿还"}`}</span><p aria-label="近5日与近20日融资净买入，单位亿元">近5日 {p.net5===undefined?"—":signed(p.net5/1e8)}<br/>近20日 {p.net20===undefined?"—":signed(p.net20/1e8)}<small className="margin-inline-unit"> 亿元</small></p></article>
+        <article className="margin-stat"><div className="margin-stat-title">融资交易强度<MarginDownload metric="intensity" compact/></div><div className="margin-number">{p.intensity===undefined?"—":numeric(p.intensity)}<small>% · 代理口径</small></div><LadderBadge metric="intensity20"/><p>20 日平滑值 {p.intensity20===undefined?"—":numeric(p.intensity20)}%</p></article>
+        <article className="margin-stat"><div className="margin-stat-title">融资余额增速<MarginDownload metric="growth20" compact/></div><div className="margin-number">{p.growth20===undefined?"—":signed(p.growth20)}<small>% / 20 交易日</small></div><LadderBadge metric="growth20"/></article>
       </div>
 
     </>:<p className="empty">{loading?"加载中…":"暂无通过校验的融资数据"}</p>}
