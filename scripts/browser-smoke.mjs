@@ -135,7 +135,18 @@ try{
     await chooseFormat('逐日汇总');
     await tableFits('.fund-daily',3);
     await chooseFormat('指数矩阵');
-    await tableFits('.etf-matrix-scroll',4);
+    const matrixBox=page.locator('.etf-matrix-scroll');
+    await matrixBox.locator('thead time').first().waitFor();
+    assert.equal(await matrixBox.locator('thead time').count(),10);
+    const matrixScroll=await matrixBox.evaluate(box=>{
+      const first=box.querySelector('tbody th');
+      const left=first.getBoundingClientRect().left;
+      const newest=box.scrollLeft>0 && box.scrollLeft+box.clientWidth>=box.scrollWidth-1;
+      box.scrollLeft=0;
+      return {newest,pinned:Math.abs(first.getBoundingClientRect().left-left)<1,
+        contained:document.documentElement.scrollWidth<=window.innerWidth+1};
+    });
+    assert.deepEqual(matrixScroll,{newest:true,pinned:true,contained:true});
     const datesOnPage=()=>page.locator('.etf-matrix-scroll thead time').evaluateAll(nodes=>nodes.map(node=>node.dateTime));
     const latestDays=await datesOnPage();
     await page.locator('.etf-matrix-scroll tbody td button').first().click();
@@ -152,7 +163,7 @@ try{
   await chooseFormat('逐只 ETF');
   await tableFits('.fund-list',8);
   await page.setViewportSize({width:390,height:844});
-  record('340/390px mobile comparison, ETF fund, daily and matrix tables fit without sideways scrolling; column switches, matrix pages and desktop columns verified');
+  record('340/390px comparison, ETF fund and daily tables fit; ten-day matrix opens at newest, scrolls independently with pinned indices; paging, selection and desktop columns verified');
   await etfTabs.getByRole('tab',{name:'全市场排行'}).click();
   await page.locator('#etf-inflows').waitFor({state:'visible'});
   await etfTabs.getByRole('tab',{name:'宽基趋势'}).click();

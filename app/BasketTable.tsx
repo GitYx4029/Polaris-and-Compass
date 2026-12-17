@@ -17,24 +17,18 @@ export default function BasketTable({data,points,before,focus,group,mode,onModeC
   const {selectDate}=useObservation();
   const [category,setCategory]=useState(initialCategory),[query,setQuery]=useState(''),[code,setCode]=useState<string|null>(null),[page,setPage]=useState(0),[cell,setCell]=useState<{date:string;name:string;value:number|null}|null>(null);
   const [details,setDetails]=useState(false);
-  const [matrixSize,setMatrixSize]=useState(10);
-  useEffect(()=>{
-    const resize=()=>{
-      const w=window.innerWidth;
-      setMatrixSize(w<430?3:w<600?4:w<790?5:w<1100?7:10);
-    };
-    resize();
-    window.addEventListener('resize',resize);
-    return ()=>window.removeEventListener('resize',resize);
+  // Keep chronological order, opening each page at its most recent trading day.
+  const showLatestColumn=useCallback((box:HTMLDivElement|null)=>{
+    if(box)box.scrollLeft=box.scrollWidth;
   },[]);
-  useEffect(()=>{setPage(0);setCell(null);},[group,points[0]?.date,points.at(-1)?.date,points.length,mode,matrixSize]);
+  useEffect(()=>{setPage(0);setCell(null);},[group,points[0]?.date,points.at(-1)?.date,points.length,mode]);
   const close=useCallback(()=>setCode(null),[]);
   const funds=useMemo(()=>data.funds.map((f,i)=>({f,i})).filter(({f})=>group==='all'||f.group===group),[data,group]);
   const names=[...new Set(funds.map(({f})=>f.category))];
   const fundRows=useMemo(()=>{const row=data.rows.find(r=>r[0]===focus?.date);return funds.map(({f,i})=>({f,i,q:row?.[1][i]??null,nav:row?.[2][i]??null,net:focus?.flows[i]??null,rate:focus?.rates[i]??null,stages:stageValues(before,focus?.date,p=>p.flows[i]).values}));},[data,funds,focus,before]);
   const filtered=fundRows.filter(({f})=>(category==='全部指数'||f.category===category)&&`${f.code} ${f.name} ${f.category}`.toLowerCase().includes(query.trim().toLowerCase()));
   const daily=useMemo(()=>dailyBasketRows(points),[points]);
-  const matrix=recentPage(points,page,matrixSize),dayPage=recentPage(daily,page,30);
+  const matrix=recentPage(points,page,10),dayPage=recentPage(daily,page,30);
   const pagination=mode==='matrix'?matrix:dayPage;
   const changePage=(next:number)=>{setCell(null);setPage(next);};
   const max=Math.max(1,...matrix.rows.flatMap(p=>names.map(n=>Math.abs(p.groups[n]??0))));
@@ -53,7 +47,7 @@ export default function BasketTable({data,points,before,focus,group,mode,onModeC
       <div className="etf-table-page"><span>{pagination.rows.length?`${pagination.rows[0].date} — ${pagination.rows.at(-1)!.date}`:'暂无记录'} · {mode==='matrix'?'亿元':'共 '+daily.length+' 个交易日'}</span><div><button disabled={pagination.page>=pagination.pages-1} onClick={()=>changePage(pagination.page+1)}>更早</button><span>{pagination.page+1}/{pagination.pages}</span><button disabled={pagination.page===0} onClick={()=>changePage(pagination.page-1)}>较近</button></div></div>
       {mode==='daily'?<div key={dayPage.page} className="etf-table-scroll fund-daily" tabIndex={0} aria-label="ETF逐日汇总表"><table><thead><tr><th>交易日</th><th>每日净申赎<small>亿元</small></th><th>区间累计<small>亿元</small></th><th>基金总规模<small>亿元</small></th><th>有效 / 应有</th><th>数据</th></tr></thead><tbody>{[...dayPage.rows].reverse().map(p=><tr key={p.date}><th><TableDate date={p.date}/></th><td data-direction={observationDirection(p.net)}>{amount(p.net)}</td><td data-direction={observationDirection(p.cumulative)}>{amount(p.cumulative)}</td><td>{number(p.scale===null?null:p.scale/1e8)}</td><td>{p.valid}/{p.expected}</td><td><button className="data-export icon-only" aria-label={`下载${p.date}ETF原始数据`} onClick={()=>downloadBasket(data,[p],undefined,group)}><Download size={14}/></button></td></tr>)}</tbody></table></div>:<>
         {cell&&<div className="etf-cell-readout" role="status"><span>{cell.date} · {cell.name} <b>{amount(cell.value)} 亿元</b></span><button className="data-export chart-apply-date" onClick={()=>selectDate(cell.date)}>以此日查看全页</button></div>}
-        <div key={matrix.page} className="etf-table-scroll etf-matrix-scroll" tabIndex={0} aria-label="指数逐日净申赎表"><table><thead><tr><th>跟踪指数</th>{matrix.rows.map(p=><th key={p.date} scope="col"><TableDate date={p.date}/></th>)}</tr></thead><tbody>{names.map(n=><tr key={n}><th><button onClick={()=>{setCategory(n);setMode('funds');}}>{n}</button></th>{matrix.rows.map(p=>{const v=p.groups[n]??null;return <td key={p.date} data-direction={observationDirection(v)} style={{'--cell-opacity':v===null?0:Math.max(.08,Math.abs(v)/max*.45)} as CSSProperties}><button aria-pressed={cell?.date===p.date&&cell.name===n} onClick={()=>setCell({date:p.date,name:n,value:v})} aria-label={`${p.date} ${n}净申赎${amount(v)}亿元`}>{amount(v)}</button></td>;})}</tr>)}</tbody></table></div></>}
+        <div key={`${matrix.page}:${matrix.rows.at(-1)?.date}`} ref={showLatestColumn} className="etf-table-scroll etf-matrix-scroll" tabIndex={0} aria-label="可横向滚动的指数逐日净申赎表"><table><thead><tr><th>跟踪指数</th>{matrix.rows.map(p=><th key={p.date} scope="col"><time dateTime={p.date}>{p.date}</time></th>)}</tr></thead><tbody>{names.map(n=><tr key={n}><th><button onClick={()=>{setCategory(n);setMode('funds');}}>{n}</button></th>{matrix.rows.map(p=>{const v=p.groups[n]??null;return <td key={p.date} data-direction={observationDirection(v)} style={{'--cell-opacity':v===null?0:Math.max(.08,Math.abs(v)/max*.45)} as CSSProperties}><button aria-pressed={cell?.date===p.date&&cell.name===n} onClick={()=>setCell({date:p.date,name:n,value:v})} aria-label={`${p.date} ${n}净申赎${amount(v)}亿元`}>{amount(v)}</button></td>;})}</tr>)}</tbody></table></div></>}
     </>}
   </section>;
 }
