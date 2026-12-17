@@ -39,7 +39,7 @@ export default function OverviewChart({days,provisional,onDownload,source,checke
   const selection=useMemo(()=>selectChartRange(joined,period,undefined,date??undefined),[joined,period,date]),pts=selection.points;
   const {active,hover,locked,focus,pin,clear,onHover}=useChartFocus(pts,date);
   const flowLabel=mode==='basket'?'宽基ETF净申赎':'融资净买入';
-  const plot=useMemo(()=>({dates:pts.map(p=>p.date),lines:[{key:'total',label:'沪深成交额',color:'#087f79',values:pts.map(p=>p.total===null?null:p.total/10000)},{key:'avg20',label:'20日均额',color:'#c18328',dashed:true,values:pts.map(p=>p.avg20===null?null:p.avg20/10000)}],bars:mode==='baseline'?undefined:{label:flowLabel,values:pts.map(p=>{const v=mode==='basket'?p.basketNet:p.marginNet;return v===null?null:v/1e8;})}}),[pts,mode,flowLabel]);
+  const plot=useMemo(()=>({dates:pts.map(p=>p.date),lines:[{key:'total',label:'沪深成交额',color:'var(--plot-jade)',values:pts.map(p=>p.total===null?null:p.total/10000)},{key:'avg20',label:'20日均额',color:'var(--plot-ochre)',dashed:true,values:pts.map(p=>p.avg20===null?null:p.avg20/10000)}],bars:mode==='baseline'?undefined:{label:flowLabel,values:pts.map(p=>{const v=mode==='basket'?p.basketNet:p.marginNet;return v===null?null:v/1e8;})}}),[pts,mode,flowLabel]);
   const exportAligned=async()=>{
     setDownloading(true);setDownloadError('');
     try{

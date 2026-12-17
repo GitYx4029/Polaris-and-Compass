@@ -20,8 +20,8 @@
 .dashboard-layout .comparison-values .data-export { min-width: 24px; width: 24px; height: 24px; padding: 3px; }
 .dashboard-layout .comparison-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
 .dashboard-layout .combined-legend { display: flex; gap: 8px 18px; flex-wrap: wrap; color: var(--view-muted); font-size: 13px; margin: 6px 0; }
-.dashboard-layout .combined-legend i { display: inline-block; width: 16px; height: 3px; margin-right: 5px; background: #3066b2; vertical-align: middle; }
-.dashboard-layout .combined-legend .bar-key i { height: 8px; background: #099b90; opacity: .65; }
+.dashboard-layout .combined-legend i { display: inline-block; width: 16px; height: 3px; margin-right: 5px; background: var(--plot-blue); vertical-align: middle; }
+.dashboard-layout .combined-legend .bar-key i { height: 8px; background: var(--plot-positive); opacity: .65; }
 .dashboard-layout .basket-scale-view > summary { color: var(--aux-title); }
 .dashboard-layout .comparison-legend button:focus-visible,.dashboard-layout .comparison-presets button:focus-visible { outline: 2px solid var(--view-accent); outline-offset: 2px; }
 .dashboard-layout .section-info { position: relative; flex: none; }
@@ -47,4 +47,4 @@
   .dashboard-layout :is(.multi-trend,.overview-chart,.margin-chart-area,.rolling-chart-view,.basket-combined-view,.basket-scale-view) > .chart-focus-readout { position: sticky; top: 84px; z-index: 12; box-shadow: 0 5px 12px #18304314; }
 }
 
-.dashboard-layout .series-source-flag { color: #91541d; font-size: 11px; white-space: nowrap; }
+.dashboard-layout .series-source-flag { color: var(--notice-ink); font-size: 11px; white-space: nowrap; }

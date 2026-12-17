@@ -1,0 +1,158 @@
+/* App surfaces and chart colours. The exported quote card has its own fixed palette. */
+:root {
+  color-scheme: light;
+  --surface: #fff;
+  --canvas: #f3f6f8;
+  --inset: #f6f9fa;
+  --muted-panel: #e7eef2;
+  --soft-panel: #e5f4f1;
+  --divider: #dce5eb;
+  --accent-line: #78b8b3;
+  --ink: #162f40;
+  --text-secondary: #385267;
+  --text-muted: #576e80;
+  --accent-ink: #06766f;
+  --link-ink: #176378;
+  --notice-ink: #91541d;
+  --outflow: #b15421;
+  --control-fill: #08766f;
+  --control-ink: #ffffff;
+  --plot-jade: #087f79;
+  --plot-ochre: #c18328;
+  --plot-blue: #3066b2;
+  --plot-violet: #7555be;
+  --plot-positive: #099b90;
+  --plot-shanghai: #366ac4;
+  --plot-shenzhen: #7749b8;
+  --plot-star: #af6509;
+  --plot-fund: #bd405e;
+  --plot-cyan: #157eac;
+  --plot-olive: #64772a;
+  --plot-reference: #586639;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #161e28;
+  --canvas: #0c121a;
+  --inset: #1e2935;
+  --muted-panel: #263544;
+  --soft-panel: #173b3c;
+  --divider: #324352;
+  --accent-line: #407e7b;
+  --ink: #edf3f9;
+  --text-secondary: #c6d4e1;
+  --text-muted: #a4b8c9;
+  --accent-ink: #64dbca;
+  --link-ink: #8cd4ea;
+  --notice-ink: #f2bf78;
+  --outflow: #ffab79;
+  --control-fill: #63d5c4;
+  --control-ink: #092625;
+  --plot-jade: #46d1bf;
+  --plot-ochre: #efbb67;
+  --plot-blue: #7cabff;
+  --plot-violet: #be9afe;
+  --plot-positive: #42cdbb;
+  --plot-shanghai: #7caaff;
+  --plot-shenzhen: #c19aff;
+  --plot-star: #ffc36b;
+  --plot-fund: #ff8ba8;
+  --plot-cyan: #69cef3;
+  --plot-olive: #c6d682;
+  --plot-reference: #cadd92;
+}
+
+:root {
+  --time-bed: #e6f2f1;
+  --time-edge: #c6dfdc;
+  --time-hover: #d1e8e5;
+  --time-text: #245652;
+  --time-track: #b9d6d3;
+}
+:root[data-theme="dark"] {
+  --time-bed: #173337;
+  --time-edge: #305354;
+  --time-hover: #25494b;
+  --time-text: #cae8e6;
+  --time-track: #3c6063;
+}
+
+.dashboard-shell .theme-switch {
+  display: inline-grid; place-items: center; flex: none;
+  width: 38px; height: 38px; margin-left: 12px; border-radius: 10px;
+  border: 1px solid var(--divider); background: var(--inset); color: var(--text-secondary);
+}
+.dashboard-shell .theme-switch:hover { background: var(--soft-panel); color: var(--accent-ink); }
+.theme-switch .theme-sun, [data-theme="dark"] .theme-switch .theme-moon { display: none; }
+[data-theme="dark"] .theme-switch .theme-sun { display: block; color: #ffd37c; }
+
+/* All time controls share a tinted tray. Only active options get a solid fill. */
+.dashboard-shell .top-right .workspace-date,
+.dashboard-shell .dashboard-layout :is(.chart-range,.etf-day-step,.etf-table-page > div) {
+  display: flex; align-items: center; box-sizing: border-box; gap: 2px; padding: 3px;
+  width: fit-content; max-width: 100%; border-radius: 10px;
+  background: var(--time-bed); box-shadow: inset 0 0 0 1px var(--time-edge);
+}
+.dashboard-shell .dashboard-layout .basket-toolbar > .chart-range { flex: 0 1 auto; }
+.dashboard-shell .dashboard-layout .chart-range { flex-wrap: nowrap; }
+.dashboard-shell .dashboard-layout .index-periods { margin: 12px 0; }
+.dashboard-shell .top-right .workspace-date button,
+.dashboard-shell .dashboard-layout :is(.chart-range,.etf-day-step,.etf-table-page > div) > button {
+  color: var(--time-text); background: transparent; box-shadow: none; border: 0;
+  font-weight: 550; border-radius: 7px; white-space: nowrap;
+}
+.dashboard-shell .dashboard-layout .chart-range > button { padding: 6px 11px; min-height: 36px; }
+.dashboard-shell .top-right .workspace-date .date-latest[aria-pressed=true],
+.dashboard-shell .dashboard-layout .chart-range > button[aria-pressed=true],
+.dashboard-shell .dashboard-layout :is(.etf-cell-readout,.etf-chart-actions,.chart-selection-actions) button.chart-apply-date,
+.dashboard-shell .dashboard-layout .etf-chart-actions button.etf-apply-date {
+  color: var(--control-ink); background: var(--control-fill); border-color: var(--control-fill);
+  box-shadow: none; font-weight: 700;
+}
+.dashboard-shell .top-right .workspace-date input,
+.dashboard-shell .dashboard-layout .basket-custom input {
+  cursor: pointer; color-scheme: inherit; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--time-edge); border-radius: 7px; font-weight: 600;
+}
+.dashboard-shell .dashboard-layout .basket-custom input {
+  background: var(--time-bed); min-height: 40px;
+}
+.dashboard-shell input[type=date]::-webkit-calendar-picker-indicator { cursor: pointer; }
+.dashboard-shell .dashboard-layout .etf-day-step > span { padding-inline: 7px; color: var(--time-text); }
+.dashboard-shell .dashboard-layout .chart-scrubber {
+  border-radius: 10px; padding: 8px 12px 2px; gap: 0 8px;
+  background: var(--time-bed); box-shadow: inset 0 0 0 1px var(--time-edge); color: var(--time-text);
+}
+.dashboard-shell .dashboard-layout .chart-scrubber > span { color: var(--time-text); }
+.dashboard-shell .dashboard-layout .chart-scrubber > strong { color: var(--accent-ink); }
+.dashboard-shell .dashboard-layout .chart-scrubber input::-webkit-slider-runnable-track {
+  background: linear-gradient(to right,var(--control-fill) var(--scrub-progress),var(--time-track) var(--scrub-progress));
+}
+.dashboard-shell .dashboard-layout .chart-scrubber input::-moz-range-track { background: var(--time-track); }
+.dashboard-shell .dashboard-layout .chart-scrubber input::-moz-range-progress { background: var(--control-fill); height: 6px; border-radius: 5px; }
+.dashboard-shell :is(.workspace-date,.chart-range,.etf-day-step,.etf-table-page) button:disabled { opacity: .38; }
+.dashboard-shell :is(.workspace-date,.chart-range,.etf-day-step,.etf-table-page) button:focus-visible {
+  outline: 2px solid currentColor; outline-offset: -4px;
+}
+@media (hover:hover) {
+  .dashboard-shell .dashboard-layout :is(.chart-range,.etf-day-step,.etf-table-page > div) > button:enabled:not([aria-pressed=true]):hover,
+  .dashboard-shell .top-right .workspace-date button:enabled:not([aria-pressed=true]):hover {
+    background: var(--time-hover); color: var(--ink);
+  }
+  .dashboard-shell .top-right .workspace-date input:hover,
+  .dashboard-shell .dashboard-layout .basket-custom input:hover { border-color: var(--accent-ink); }
+}
+@media (max-width: 800px) {
+  .dashboard-shell .dashboard-layout .chart-range > button { padding-inline: 6px; }
+}
+@media (max-width: 650px) {
+  .dashboard-shell .theme-switch { margin-left: auto; height: 36px; width: 36px; border-radius: 8px; }
+  .dashboard-shell .topbar-title { gap: 8px; }
+  .dashboard-shell .top-right .workspace-date,
+  .dashboard-shell .dashboard-layout .chart-range { width: 100%; }
+  .dashboard-shell .dashboard-layout .chart-range > button {
+    flex: 1 1 0; padding: 5px 1px; min-width: 0; font-size: 13px; min-height: 37px;
+  }
+  .dashboard-shell .dashboard-layout .chart-range.index-periods > button { font-size: clamp(12px,3.35vw,14px); }
+  .dashboard-shell .dashboard-layout .chart-scrubber { padding: 7px 10px 0; }
+}

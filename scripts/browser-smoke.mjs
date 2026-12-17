@@ -95,6 +95,11 @@ try{
   assert.equal(await etfTabs.getByRole('tab').count(),4,'ETF navigation must have four direct destinations');
   await etfTabs.getByRole('tab',{name:'周期与指数'}).click();
   await page.locator('#basket-comparison').waitFor({state:'visible'});
+  const indexPeriod=page.getByRole('group',{name:'指数申赎累计周期'});
+  const fiveDay=indexPeriod.getByRole('button',{name:'近5日',exact:true});
+  await fiveDay.click();
+  assert.equal(await fiveDay.getAttribute('aria-pressed'),'true');
+  assert(await indexPeriod.evaluate(el=>getComputedStyle(el).backgroundColor!==getComputedStyle(el.querySelector('[aria-pressed=true]')).backgroundColor));
   await etfTabs.getByRole('tab',{name:'逐只明细'}).click();
   await page.locator('#basket-table').waitFor({state:'visible'});
   await etfTabs.getByRole('tab',{name:'全市场排行'}).click();
@@ -145,6 +150,13 @@ try{
   await page.locator('#tab-finance').click();await checkLocalFocus('#margin-trends','选择融资与杠杆交易日','融资余额与净买入同日对比');
   record('same-day table and CSV preserve gaps; five charts preview and lock locally with explicit global apply');
 
+  const themeToggle=page.getByRole('button',{name:'深色模式',exact:true});
+  const surface=()=>page.locator('.topbar').evaluate(el=>getComputedStyle(el).backgroundColor);
+  const lightSurface=await surface();
+  await themeToggle.click();
+  assert.equal(await themeToggle.getAttribute('aria-pressed'),'true');
+  const darkSurface=await surface();
+  assert.notEqual(darkSurface,lightSurface);
   for(const width of [390,340]){
     await page.setViewportSize({width,height:844});
     for(const tab of ['today','market','etf','finance','resources']){
@@ -158,6 +170,13 @@ try{
         const cells=await grid.locator(':scope > div').evaluateAll(es=>es.map(e=>e.getBoundingClientRect().top));
         assert.equal(cells.filter(y=>Math.abs(y-cells[0])<2).length,3,'Mobile period values should wrap three per row');
       }
+      assert.equal(await surface(),darkSurface);
+      const visibleRanges=page.locator(`#${tab} .chart-range:visible`);
+      assert(await visibleRanges.evaluateAll(groups=>groups.every(group=>{
+        const selected=group.querySelector('button[aria-pressed=true]');
+        const bed=getComputedStyle(group).backgroundColor;
+        return selected && bed!=='rgba(0, 0, 0, 0)' && getComputedStyle(selected).backgroundColor!==bed;
+      })),`Missing active time choice or tray in ${tab}`);
       const rangeRows=await page.locator(`#${tab} .chart-range:visible`).evaluateAll(es=>es.map(e=>[...e.querySelectorAll('button')].filter(b=>b.getClientRects().length).map(b=>b.getBoundingClientRect().top)));
       assert(rangeRows.every(ys=>!ys.length||Math.max(...ys)-Math.min(...ys)<2),`${width}px ${tab} time choices wrap onto multiple rows: ${JSON.stringify(rangeRows)}`);
       if(tab==='etf'){
@@ -192,6 +211,11 @@ try{
   await page.locator('#tab-market').click();await page.locator('#tab-finance').click();await page.goBack();
   await page.waitForFunction(()=>document.getElementById('tab-market')?.getAttribute('aria-selected')==='true');
   assert.equal(await page.getByLabel('统一观察日期').inputValue(),'2026-12-04');
+  assert.equal(await surface(),darkSurface);
+  assert.equal(await themeToggle.getAttribute('aria-pressed'),'true');
+  await themeToggle.click();
+  assert.equal(await surface(),lightSurface);
+  record('dark and light switch, cross-view persistence, reload and time selector backgrounds');
   record('ETF pool, custom range, date, table deep link, reload and browser back restore correctly');
   await page.locator('#tab-today').click();await page.getByRole('button',{name:'分享观点',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'投资观点分享卡片'});await dialog.waitFor();

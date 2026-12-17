@@ -5,6 +5,7 @@ import "./chart-series.css";
 import "./etf-workspace.css";
 import "./mobile-workspace.css";
 import "./dashboard-design.css";
+import "./appearance.css";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "/Polaris-and-Compass";
 
@@ -23,7 +24,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="zh-CN">
+    <html lang="zh-CN" suppressHydrationWarning>
+      <head>
+        {/* Apply the stored preference before the first paint, including on a static export. */}
+        <script dangerouslySetInnerHTML={{__html:"try{if(localStorage.getItem('polaris.theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}"}} />
+      </head>
       <body className="antialiased">{children}</body>
     </html>
   );

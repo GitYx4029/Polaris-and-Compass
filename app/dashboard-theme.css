@@ -12,7 +12,7 @@
   padding-block: 8px;
 }
 .dashboard-shell .workspace-tabs button[aria-selected="true"] {
-  color: #162f40;
+  color: var(--ink);
   background: var(--view-action);
   border-bottom-color: var(--view-accent);
 }
@@ -25,7 +25,7 @@
   border-color: var(--view-border);
   padding-block: 3px;
 }
-.dashboard-shell .dataset-chip.is-pending { border-color: #dce5eb; }
+.dashboard-shell .dataset-chip.is-pending { border-color: var(--divider); }
 .dashboard-shell .dashboard-layout { padding-top: 12px; }
 .dashboard-layout .observation-group { margin-top: 14px; }
 .dashboard-layout .section-kicker { margin-bottom: 8px; }
@@ -191,7 +191,7 @@
   border: 1px solid var(--view-border);
   border-radius: 6px;
   background: var(--view-canvas);
-  color: #162f40;
+  color: var(--ink);
   font-size: 14px;
   white-space: nowrap;
 }
@@ -207,13 +207,13 @@
   align-items: baseline;
   flex-wrap: wrap;
   gap: 3px 12px;
-  color: #385267;
+  color: var(--text-secondary);
   font-size: 13px;
   line-height: 1.6;
   margin: 3px 0 8px;
   font-variant-numeric: tabular-nums;
 }
-.dashboard-layout .range-limited { color: #91541d; }
+.dashboard-layout .range-limited { color: var(--notice-ink); }
 .dashboard-layout .chart-focus-readout {
   display: flex;
   align-items: baseline;
@@ -226,16 +226,16 @@
   border-left: 3px solid var(--view-accent);
   border-radius: 7px;
   background: var(--view-inner);
-  color: #385267;
+  color: var(--text-secondary);
   font-size: 14px;
   line-height: 1.6;
   font-variant-numeric: tabular-nums;
 }
 .dashboard-layout .chart-focus-readout > strong { color: var(--view-accent); font-size: 14px; }
-.dashboard-layout .chart-focus-readout b { color: #162f40; font-size: 16px; font-weight: 650; white-space: nowrap; }
+.dashboard-layout .chart-focus-readout b { color: var(--ink); font-size: 16px; font-weight: 650; white-space: nowrap; }
 .dashboard-layout .chart-focus-readout b.is-unavailable,
 .dashboard-layout .chart-focus-readout > span:only-child { color: var(--view-muted); font-size: 14px; font-weight: 400; }
-.dashboard-layout .chart-focus-readout .readout-date-note { width: 100%; font-size: 13px; color: #91541d; }
+.dashboard-layout .chart-focus-readout .readout-date-note { width: 100%; font-size: 13px; color: var(--notice-ink); }
 .dashboard-layout .basket-toolbar > .chart-range { flex: 1; }
 .dashboard-layout .basket-chart { min-height: 0; padding-bottom: 0; }
 .dashboard-layout .basket-range-meta { margin-block: 4px 8px; }
@@ -247,22 +247,22 @@
 .dashboard-layout .quote-body > a,
 .dashboard-layout .overview-baseline-label { color: var(--view-muted); }
 .dashboard-layout .overview-metrics .metric-title,
-.dashboard-layout .margin-stat-title { color: #162f40; font-weight: 650; }
+.dashboard-layout .margin-stat-title { color: var(--ink); font-weight: 650; }
 .dashboard-layout :is(.segmented,.chart-tabs,.basket-mode-tabs,.trend-view-tabs) button[aria-pressed="true"] {
   background: var(--view-action);
-  color: #162f40;
+  color: var(--ink);
   border-color: var(--view-accent);
   font-weight: 650;
 }
 .dashboard-layout .etf-section-tabs button[aria-selected="true"] {
   background: var(--view-action);
-  color: #162f40;
+  color: var(--ink);
   border-color: var(--view-accent);
 }
 .dashboard-layout .daily-quote .quote-export,
 .dashboard-shell .top-right > button {
   background: var(--view-action);
-  color: #162f40;
+  color: var(--ink);
   border-color: var(--view-accent);
 }
 .dashboard-layout .data-export:not(.icon-only) {
@@ -273,7 +273,7 @@
 }
 .dashboard-layout :is(.data-export,.quote-export,.download):hover:not(:disabled) {
   border-color: var(--view-accent);
-  color: #162f40;
+  color: var(--ink);
   background: var(--view-action);
 }
 .dashboard-layout :is(.data-export,.quote-export,.download):focus-visible,

@@ -12,9 +12,9 @@ function BasketChart({points,data,group,mode,onModeChange:setMode}:{points:Baske
   const {date,selectDate}=useObservation();
   const {active,locked,focus,pin,clear,onHover}=useChartFocus(points,date);
   const series=useMemo(()=>({dates:points.map(p=>p.date),cumulative:basketCumulative(points)}),[points]);
-  const lines=useMemo(()=>mode==='flow'?[{key:'cumulative',label:'区间累计净申赎',color:'#3066b2',values:series.cumulative.map(v=>v===null?null:v/1e8)}]:[{key:'scale',label:'基金总规模',color:'#7555be',values:points.map(p=>p.scale===null?null:p.scale/1e8)}],[points,series,mode]);
+  const lines=useMemo(()=>mode==='flow'?[{key:'cumulative',label:'区间累计净申赎',color:'var(--plot-blue)',values:series.cumulative.map(v=>v===null?null:v/1e8)}]:[{key:'scale',label:'基金总规模',color:'var(--plot-violet)',values:points.map(p=>p.scale===null?null:p.scale/1e8)}],[points,series,mode]);
   const bars=useMemo(()=>mode==='flow'?{label:'每日净申赎',values:points.map(p=>p.net===null?null:p.net/1e8)}:undefined,[points,mode]);
-  const tooltipExtras=useMemo(()=>mode==='flow'?[{label:'基金总规模',color:'#7555be',values:points.map(p=>p.scale===null?null:p.scale/1e8)}]:[],[points,mode]);
+  const tooltipExtras=useMemo(()=>mode==='flow'?[{label:'基金总规模',color:'var(--plot-violet)',values:points.map(p=>p.scale===null?null:p.scale/1e8)}]:[],[points,mode]);
   return <div className="etf-chart-workspace" id={mode==='scale'?'basket-scale':'basket-trend'}>
     <div className="etf-chart-heading"><div className="segmented" role="group" aria-label="宽基ETF图表指标"><button aria-pressed={mode==='flow'} onClick={()=>setMode('flow')}>净申赎与累计</button><button aria-pressed={mode==='scale'} onClick={()=>setMode('scale')}>基金总规模</button></div><span className="etf-hover-hint">悬停看数 · 点击锁定</span></div>
     <TimeSeriesPlot dates={series.dates} lines={lines} bars={bars} leftLabel={mode==='flow'?'区间累计（亿元）':'基金总规模 · 亿元'} rightLabel="每日净申赎（亿元）" label={mode==='flow'?'ETF每日净申赎与区间累计':'ETF篮子基金总规模趋势'} includeZero={mode==='flow'} height={260} active={active} onHover={onHover} onSelect={pin} tooltipUnit="亿元" tooltipExtras={tooltipExtras} selectionTooltip locked={locked} onClear={clear}/>

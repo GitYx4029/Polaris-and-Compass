@@ -22,6 +22,7 @@ import { navigationGroups } from "@/lib/navigation";
 import { readCachedSnapshot,readVerifiedSnapshot,writeCachedSnapshot,type VerifiedSnapshot } from "@/lib/dataDelivery";
 import {ObservationProvider,useObservation} from './ObservationContext';
 import {BasketProvider} from './BasketData';
+import ThemeSwitch from './ThemeSwitch';
 import WorkspaceNav,{WorkspaceDate,WorkspaceRefresh} from './WorkspaceNav';
 import OverviewChart from './OverviewChart';
 import {BasketPeriods} from './BasketComparisons';
@@ -248,7 +249,7 @@ function Chart({data}:{data:Day[]}) {
   const {date}=useObservation(),[period,setPeriod]=useUrlState<string>('rollingRange','1y',rangeKeys);
   const selection=useMemo(()=>selectChartRange(data.filter(d=>d.roll20!==undefined),period,undefined,date??undefined),[data,period,date]),pts=selection.points;
   const {active,hover,locked,focus:selected,pin,clear,onHover}=useChartFocus(pts,date);
-  const plot=useMemo(()=>({dates:pts.map(p=>p.date),lines:[{key:'rolling',label:'20日累计',color:'#087f79',values:pts.map(p=>p.roll20!/10000)}]}),[pts]);
+  const plot=useMemo(()=>({dates:pts.map(p=>p.date),lines:[{key:'rolling',label:'20日累计',color:'var(--plot-jade)',values:pts.map(p=>p.roll20!/10000)}]}),[pts]);
   return <div className="rolling-chart-view">
     <div className="chart-focus-readout" role="status">{selected?<><strong>{selected.date}</strong><span>20日累计 <b>{(selected.roll20!/10000).toFixed(4)} 万亿元</b></span><span>20日均额 <b>{yi(selected.avg20!)} 亿元</b></span><span>资金温度 <b>{(selected.heat!*100).toFixed(1)}%</b></span><span>当日合计 <b>{(selected.total/10000).toFixed(4)} 万亿元</b></span><span>沪市 / 深市 <b>{(selected.sh/10000).toFixed(4)} / {(selected.sz/10000).toFixed(4)} 万亿元</b></span>{!locked&&hover===null&&date&&date!==selected.date&&<span className="readout-date-note">所选日无完整滚动记录，定位最近有效日</span>}</>:<span>所选日无完整20日滚动记录</span>}</div>
     <ChartSelectionActions date={selected?.date} locked={locked} onClear={clear}/>
@@ -530,7 +531,7 @@ function Dashboard() {
     catch(error){if((error as Error)?.name!=="AbortError")setShareFeedback("分享未完成，可使用复制文案");}
   };
   return <MarginProvider marketDate={latest?.date}><BasketProvider><main className="shell dashboard-shell" data-view={view}>
-    <header className="topbar"><div className="topbar-title"><h1 className="brand"><span className="brand-mark"/>大A观测助手</h1><FloatingToc/></div><div className="dashboard-layout topbar-quote" hidden={view!=="today"}><DailyQuote quote={dailyQuote} hidden={false} onShare={()=>{shareReturnFocus.current=document.activeElement as HTMLElement;setShareFeedback("");setShareOpen(true);}}/></div><div className="top-right"><WorkspaceDate dates={days.map(d=>d.date)}/><WorkspaceRefresh onRefresh={refresh} loading={loading}/></div></header>
+    <header className="topbar"><div className="topbar-title"><h1 className="brand"><span className="brand-mark"/>大A观测助手</h1><ThemeSwitch/><FloatingToc/></div><div className="dashboard-layout topbar-quote" hidden={view!=="today"}><DailyQuote quote={dailyQuote} hidden={false} onShare={()=>{shareReturnFocus.current=document.activeElement as HTMLElement;setShareFeedback("");setShareOpen(true);}}/></div><div className="top-right"><WorkspaceDate dates={days.map(d=>d.date)}/><WorkspaceRefresh onRefresh={refresh} loading={loading}/></div></header>
     <WorkspaceNav marketDate={latest?.date} phase={phase} marketLoading={loading}/>
     <div className="content compact-layout dashboard-layout">
       {shareOpen&&<div className="share-backdrop" onClick={event=>{if(event.target===event.currentTarget)setShareOpen(false)}}><section ref={shareDialog} className="share-dialog" role="dialog" aria-modal="true" aria-label="投资观点分享卡片"><div className="share-heading"><button type="button" onClick={()=>setShareOpen(false)} aria-label="关闭分享卡片" autoFocus><X size={19}/></button></div><div className="share-card"><span>大A观测助手 · 今日投资观点</span><blockquote>“{dailyQuote.text}”</blockquote><p className="share-author">—— {dailyQuote.author}</p><p className="share-source">出处：<a href={dailyQuote.url} target="_blank" rel="noreferrer">{dailyQuote.source} · {dailyQuote.locator}</a></p><p className="share-paraphrase">据原文意译或归纳</p><div className="share-market"><h3>市场数据 · {latest?.date??date??today} · {latest?phase:"等待数据"}</h3><div className="share-market-grid">{shareData.map(item=><div key={item.label}><span>{item.label}</span><strong>{item.value}</strong>{item.note&&<small>{item.note}</small>}</div>)}</div></div><footer>powered by C.Luo w/ChatGPT</footer></div><div className="share-actions"><button type="button" onClick={saveQuoteImage}><Download size={17}/>保存图片 PNG</button><button type="button" onClick={copyQuote}><Copy size={17}/>复制分享文案</button><button type="button" onClick={shareQuote}><Share2 size={17}/>系统分享</button></div><p className="share-feedback" role="status">{shareFeedback}</p></section></div>}
