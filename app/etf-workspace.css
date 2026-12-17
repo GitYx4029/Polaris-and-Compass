@@ -20,7 +20,7 @@
 .dashboard-layout .etf-day-step > span { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; color: var(--view-ink); font-variant-numeric: tabular-nums; }
 .dashboard-layout .etf-day-step > button,.dashboard-layout .etf-table-page button { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; min-width: 36px; border: 1px solid var(--view-border); border-radius: 6px; background: var(--view-canvas); color: var(--view-ink); padding: 5px 9px; font-size: 14px; }
 .dashboard-layout .etf-chart-actions > .flow-actions { width: auto; }
-.dashboard-layout .etf-chart-actions .etf-apply-date { background: #eaf1f5; border-color: #78b8b3; color: white; font-weight: 650; }
+.dashboard-layout .etf-chart-actions .etf-apply-date { background: #006d66; border-color: #006d66; color: white; font-weight: 650; }
 .dashboard-layout .etf-quiet-scrubber { margin: 4px 2px; gap: 2px 8px; }
 .dashboard-layout .etf-quiet-scrubber > span,.dashboard-layout .etf-quiet-scrubber > strong { font-size: 12px; color: var(--view-muted); }
 .dashboard-layout .etf-quiet-scrubber input::-webkit-slider-runnable-track { height: 9px; border: 1px solid #78b8b3; background: transparent; box-shadow: none; }
@@ -118,4 +118,22 @@
  .dashboard-layout .etf-key-metrics > div > span { white-space: nowrap; }
  .dashboard-layout .etf-key-metrics > div > span > button { min-width: 16px; width: 16px; min-height: 24px; }
  .dashboard-layout .etf-key-metrics > div > span > button svg { width: 12px; }
+}
+
+/* The two axis labels double as the key for the ETF plot. */
+.etf-chart-workspace .plot-axis-labels span::before {
+  content: ""; display: inline-block; width: 15px; height: 3px;
+  vertical-align: middle; margin-right: 5px; background: #3066b2;
+}
+.etf-chart-workspace .plot-axis-labels span + span::before {
+  height: 8px; background: #099b90; opacity: .7;
+}
+#basket-scale .plot-axis-labels span::before { background: #7555be; }
+@media (min-width: 920px) {
+  #basket-active-view:has(> .basket-range-meta) {
+    display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center;
+  }
+  #basket-active-view:has(> .basket-range-meta) > * { grid-column: 1 / -1; min-width: 0; }
+  #basket-active-view:has(> .basket-range-meta) > .chart-range-coverage { grid-column: 1; }
+  #basket-active-view:has(> .basket-range-meta) > .basket-range-meta { grid-column: 2; margin: 0; font-size: 14px; }
 }
