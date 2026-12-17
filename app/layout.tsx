@@ -4,6 +4,7 @@ import "./dashboard-theme.css";
 import "./chart-series.css";
 import "./etf-workspace.css";
 import "./mobile-workspace.css";
+import "./dashboard-design.css";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "/Polaris-and-Compass";
 

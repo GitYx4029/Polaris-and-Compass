@@ -1,13 +1,13 @@
 import type {Day} from './market';
 
 export const turnoverSeries = [
-  {key:'total',label:'沪深合计',color:'#80dfc4'},
-  {key:'sh',label:'沪市',color:'#93b8f2'},
-  {key:'sz',label:'深市',color:'#b5a3ed'},
-  {key:'star',label:'科创板',color:'#e5bd75'},
-  {key:'etf',label:'沪深ETF',color:'#e9a1ae'},
-  {key:'etf510300',label:'510300',color:'#80cfe6'},
-  {key:'avg20',label:'20日均额',color:'#c9d5a1',dashed:true},
+  {key:'total',label:'沪深合计',color:'#087f79'},
+  {key:'sh',label:'沪市',color:'#366ac4'},
+  {key:'sz',label:'深市',color:'#7749b8'},
+  {key:'star',label:'科创板',color:'#af6509'},
+  {key:'etf',label:'沪深ETF',color:'#bd405e'},
+  {key:'etf510300',label:'510300',color:'#157eac'},
+  {key:'avg20',label:'20日均额',color:'#64772a',dashed:true},
 ] as const;
 export type TurnoverKey=typeof turnoverSeries[number]['key'];
 export type TurnoverDetail={date:string;star?:number;starSource?:string;etf?:number;etf510300?:number|null;etfSource?:string;etfReferenceUrl?:string};

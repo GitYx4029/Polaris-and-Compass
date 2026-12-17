@@ -93,7 +93,7 @@ function MarginCharts(){
   const {points}=useMargin(),{date}=useObservation(),[period,setPeriod]=useUrlState<string>('marginRange','6m',rangeKeys);
   const selection=useMemo(()=>selectChartRange(points,period,undefined,date??undefined),[points,period,date]),shown=selection.points;
   const {active,hover,locked,focus,pin,clear,onHover}=useChartFocus(shown,date);
-  const plot=useMemo(()=>({dates:shown.map(p=>p.date),lines:[{key:'balance',label:'融资余额',color:'#87c6ee',values:shown.map(p=>p.balance/1e8)}],bars:{label:'当日融资净买入',values:shown.map(p=>p.net/1e8)}}),[shown]);
+  const plot=useMemo(()=>({dates:shown.map(p=>p.date),lines:[{key:'balance',label:'融资余额',color:'#3066b2',values:shown.map(p=>p.balance/1e8)}],bars:{label:'当日融资净买入',values:shown.map(p=>p.net/1e8)}}),[shown]);
   return <div className="margin-chart-area">
     <div className="chart-focus-readout" role="status">{focus?<><strong>{focus.date}</strong><span>融资余额 <b>{yi(focus.balance)} 亿元</b></span><span>净买入 <b>{signed(focus.net/1e8)} 亿元</b></span><span>20日净买入 <b>{focus.net20===undefined?'—':`${signed(focus.net20/1e8)} 亿元`}</b></span>{!locked&&hover===null&&date&&date!==focus.date&&<span className="readout-date-note">所选日无记录，定位最近有效日</span>}</>:<span>暂无已核验的融资记录</span>}</div>
     <ChartSelectionActions date={focus?.date} locked={locked} onClear={clear}/>
