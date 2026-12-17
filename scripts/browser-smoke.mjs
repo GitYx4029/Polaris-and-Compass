@@ -75,6 +75,27 @@ try{
   await page.getByRole('tab',{name:'同日数据表',exact:true}).click();
   const daily=page.getByRole('table',{name:'成交、ETF与融资同日数据表'});await daily.waitFor();
   assert(await daily.locator('tbody tr').count()>0);assert(new URL(page.url()).hash==='#overview-table');
+  async function tableFits(selector,columns){
+    const area=page.locator(selector);
+    await area.locator('tbody tr').first().waitFor({state:'visible'});
+    const metrics=await area.evaluate(box=>{
+      const cells=[...box.querySelectorAll('thead th')].filter(th=>th.getClientRects().length);
+      return {width:box.clientWidth,scroll:box.scrollWidth,columns:cells.length,
+        clipped:[...box.querySelectorAll('tbody td,tbody button')].filter(el=>el.clientWidth>0&&el.scrollWidth>el.clientWidth+2).map(el=>el.textContent).slice(0,2)};
+    });
+    assert(metrics.scroll<=metrics.width+1 && metrics.columns===columns && !metrics.clipped.length,
+      selector+' at '+page.viewportSize().width+'px: '+JSON.stringify(metrics));
+  }
+  for (const width of [340,390]){
+    await page.setViewportSize({width,height:844});
+    await tableFits('.daily-comparison-scroll',4);
+    await page.getByRole('button',{name:'均额、温度与余额',exact:true}).click();
+    await tableFits('.daily-comparison-scroll',4);
+    await page.getByRole('button',{name:'成交与资金流',exact:true}).click();
+  }
+  await page.setViewportSize({width:1280,height:900});
+  await tableFits('.daily-comparison-scroll',7);
+  await page.setViewportSize({width:390,height:844});
   const dates=await page.evaluate(()=>({market:JSON.parse(localStorage.getItem('polaris-market-v1')).asOf,margin:JSON.parse(localStorage.getItem('polaris-margin-v1')).asOf}));
   if(dates.margin<dates.market)assert.equal((await daily.locator('tbody tr').first().locator('td').nth(4).innerText()).trim(),'—','Financing filled a later market day');
   const alignedEvent=page.waitForEvent('download');await page.getByRole('button',{name:'下载同日 CSV',exact:true}).click();
@@ -102,6 +123,36 @@ try{
   assert(await indexPeriod.evaluate(el=>getComputedStyle(el).backgroundColor!==getComputedStyle(el.querySelector('[aria-pressed=true]')).backgroundColor));
   await etfTabs.getByRole('tab',{name:'逐只明细'}).click();
   await page.locator('#basket-table').waitFor({state:'visible'});
+  const formatTabs=page.getByRole('group',{name:'ETF数据表格式'});
+  const chooseFormat=async name=>formatTabs.getByRole('button',{name,exact:true}).click();
+  for(const width of [340,390]){
+    await page.setViewportSize({width,height:844});
+    await chooseFormat('逐只 ETF');
+    await tableFits('.fund-list',3);
+    await page.getByRole('button',{name:'份额与净值',exact:true}).click();
+    await tableFits('.fund-list',3);
+    await page.getByRole('button',{name:'净申赎（亿元）',exact:true}).click();
+    await chooseFormat('逐日汇总');
+    await tableFits('.fund-daily',3);
+    await chooseFormat('指数矩阵');
+    await tableFits('.etf-matrix-scroll',4);
+    const datesOnPage=()=>page.locator('.etf-matrix-scroll thead time').evaluateAll(nodes=>nodes.map(node=>node.dateTime));
+    const latestDays=await datesOnPage();
+    await page.locator('.etf-matrix-scroll tbody td button').first().click();
+    await page.locator('.etf-cell-readout').waitFor();
+    await page.locator('.etf-table-page').getByRole('button',{name:'更早',exact:true}).click();
+    assert((await datesOnPage()).every(d=>d<latestDays[0]));
+    assert.equal(await page.locator('.etf-cell-readout').count(),0);
+    await page.locator('.etf-table-page').getByRole('button',{name:'较近',exact:true}).click();
+    assert.deepEqual(await datesOnPage(),latestDays);
+  }
+  await page.setViewportSize({width:1280,height:900});
+  await page.waitForFunction(()=>document.querySelectorAll('.etf-matrix-scroll thead time').length===10);
+  await tableFits('.etf-matrix-scroll',11);
+  await chooseFormat('逐只 ETF');
+  await tableFits('.fund-list',8);
+  await page.setViewportSize({width:390,height:844});
+  record('340/390px mobile comparison, ETF fund, daily and matrix tables fit without sideways scrolling; column switches, matrix pages and desktop columns verified');
   await etfTabs.getByRole('tab',{name:'全市场排行'}).click();
   await page.locator('#etf-inflows').waitFor({state:'visible'});
   await etfTabs.getByRole('tab',{name:'宽基趋势'}).click();
