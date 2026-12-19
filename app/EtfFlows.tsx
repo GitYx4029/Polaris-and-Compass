@@ -1,11 +1,12 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
-import {Download,RefreshCw} from "lucide-react";
+import {RefreshCw} from "lucide-react";
 import {isNewerSnapshot,readCachedSnapshot,readVerifiedSnapshot,writeCachedSnapshot} from "@/lib/dataDelivery";
 import {useObservation} from "./ObservationContext";
 import {asOfIndex} from "@/lib/observation";
+import ExportMenu from './ExportMenu';
 import SectionInfo from './SectionInfo';
-import {navigationGroups} from "@/lib/navigation";
+
 import {startSnapshotPolling} from '@/lib/refreshPolicy';
 import {validEtfFlows,parseEtfFlowArchive,type EtfFlowArchive,type EtfFlowSnapshot,type EtfFlowRow} from "@/lib/etfFlows";
 
@@ -91,20 +92,30 @@ export default function EtfFlows({refreshKey,marketDate}:{refreshKey?:string;mar
     finally{setDownloading(false);}
   };
   return <section className={`panel etf-flows ${expanded?"flow-expanded":""}`} id="etf-inflows">
-    <div className="panel-header"><div><h3>{navigationGroups[2].links.find(l=>l.id==='etf-inflows')!.label}</h3><p className="flow-subtitle">净申赎与成交额 · 亿元</p></div>
-      <div className="flow-actions"><SectionInfo label="ETF净流入前20"><p>按数据源净申购赎回估算金额降序排列，资金净流入与二级市场主力资金流向分开统计。成交额匹配榜单同一交易日。</p>{snapshot&&<><p className="fine">净流入：<a href={snapshot.sourceUrl} target="_blank" rel="noreferrer">{snapshot.source}</a>；同日成交额：腾讯财经日线。净流入采用数据源申赎估算原值，与二级市场主力资金流向、成交额分开统计。核验：{new Date(snapshot.generatedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})}（北京时间）。申赎统计通常晚于收盘行情，未发布或未通过核验时保留最近合格榜单。历史从首次成功采集起累计，最多保留 300 期。</p></>}</SectionInfo><button className="data-export" onClick={()=>snapshot&&saveCsv([snapshot])} disabled={!snapshot}><Download size={14}/>下载本期</button>
-        <button className="data-export" onClick={downloadArchive} disabled={!snapshot||downloading}><Download size={14}/>{downloading?"下载中…":"下载历史"}</button>
-        <button className="data-export icon-only" onClick={()=>void refresh()} disabled={loading} title="刷新榜单" aria-label="刷新 ETF 榜单"><RefreshCw size={14} className={loading?"spinning":""}/></button></div>
+    <div className="batch-title">
+      <h3>ETF 净流入前 20</h3>
+      <div className="batch-actions">
+        <SectionInfo label="ETF净流入前20"><p>按数据源净申购赎回估算金额降序排列，资金净流入与二级市场主力资金流向分开统计。成交额匹配榜单同一交易日。</p>{snapshot&&<><p className="fine">净流入：<a href={snapshot.sourceUrl} target="_blank" rel="noreferrer">{snapshot.source}</a>；同日成交额：腾讯财经日线。净流入采用数据源申赎估算原值，与二级市场主力资金流向、成交额分开统计。核验：{new Date(snapshot.generatedAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})}（北京时间）。申赎统计通常晚于收盘行情，未发布或未通过核验时保留最近合格榜单。历史从首次成功采集起累计，最多保留 300 期。</p></>}</SectionInfo>
+        <button className="batch-icon" onClick={()=>void refresh()} disabled={loading} title="刷新榜单" aria-label="刷新 ETF 榜单"><RefreshCw size={15} className={loading?"spinning":""}/></button>
+        <ExportMenu label="下载ETF净流入榜">
+          <button onClick={()=>snapshot&&saveCsv([snapshot])} disabled={!snapshot}>下载本期</button>
+          <button onClick={downloadArchive} disabled={!snapshot||downloading}>{downloading?"下载中…":"下载历史"}</button>
+          <small>单只 ETF 数据</small>
+          {snapshot?.rows.map(row=><button key={row.code} onClick={()=>saveCsv([snapshot],row)}>{row.code}　{row.name}</button>)}
+        </ExportMenu>
+      </div>
     </div>
     {snapshot?<>
-      <div className="flow-date"><strong>{snapshot.asOf}</strong><span>覆盖 {snapshot.universeCount.toLocaleString("zh-CN")} 只ETF</span></div>
-
-      <table className="flow-table"><thead><tr><th scope="col">排名</th><th scope="col">代码 / ETF 名称</th><th scope="col">资金净流入</th><th scope="col">同日成交额</th><th scope="col"><span className="sr-only">下载</span></th></tr></thead>
-        <tbody id="etf-ranking-rows">{snapshot.rows.map(row=><tr key={row.code}><td className="flow-rank">{String(row.rank).padStart(2,"0")}</td>
-          <td className="flow-name"><a href={`https://fund.stockstar.com/funds/${row.code}.shtml`} target="_blank" rel="noreferrer" title={row.fullName}>{row.name}</a><span>{row.code}</span></td>
-          <td className="flow-amount flow-inflow"><small>净流入</small><strong>+{number(row.netInflowYi)}</strong><i style={{width:`${row.netInflowYi/snapshot.rows[0].netInflowYi*100}%`}}/></td>
-          <td className="flow-amount"><small>成交额</small><strong>{number(row.turnoverYi)}</strong></td>
-          <td className="flow-download"><button className="data-export icon-only" title={`下载 ${row.code} 本期数据`} aria-label={`下载 ${row.name} 数据`} onClick={()=>saveCsv([snapshot],row)}><Download size={13}/></button></td></tr>)}</tbody></table>
+      <div className="batch-meta"><span>{snapshot.asOf} · 亿元</span><span>覆盖 {snapshot.universeCount.toLocaleString("zh-CN")} 只 ETF</span></div>
+      <table className="rank-list" aria-label="ETF净流入与同日成交额（亿元）">
+        <thead><tr><th scope="col">排名</th><th scope="col">ETF 名称 / 代码</th><th scope="col">净流入</th><th scope="col">成交额</th></tr></thead>
+        <tbody id="etf-ranking-rows">{snapshot.rows.map(row=><tr key={row.code}>
+          <td>{String(row.rank).padStart(2,"0")}</td>
+          <td><a href={`https://fund.stockstar.com/funds/${row.code}.shtml`} target="_blank" rel="noreferrer" title={row.fullName}>{row.name}</a><small>{row.code}</small></td>
+          <td><strong>+{number(row.netInflowYi)}</strong><i aria-hidden="true" style={{width:`${row.netInflowYi/snapshot.rows[0].netInflowYi*100}%`}}/></td>
+          <td>{number(row.turnoverYi)}</td>
+        </tr>)}</tbody>
+      </table>
       <button className="flow-mobile-more" aria-expanded={expanded} aria-controls="etf-ranking-rows" onClick={()=>setExpanded(!expanded)}>{expanded?"收起明细":`展开全部 ${snapshot.rows.length} 只 ETF`}</button>
 
     </>:<p className="empty">{loading||archiveLoading||archivePending?"加载中…":date?`所选 ${date} 暂无榜单。`:"ETF 榜单暂缺，请稍后刷新"}</p>}

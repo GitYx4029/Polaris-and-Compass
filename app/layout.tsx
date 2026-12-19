@@ -7,6 +7,7 @@ import "./mobile-workspace.css";
 import "./dashboard-design.css";
 import "./appearance.css";
 import "./reading-tables.css";
+import "./batch.css";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "/Polaris-and-Compass";
 
