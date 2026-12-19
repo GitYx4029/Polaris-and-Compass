@@ -15,7 +15,10 @@ export default function TimeSeriesPlot({dates,lines,bars,leftLabel,rightLabel,la
   const [pointerInside,setPointerInside]=useState(false);
   const [pointerPosition,setPointerPosition]=useState<{x:number;y:number}|null>(null);
   const {ref,width:w}=useChartWidth(220),left=52,right=w-(bars?56:14),top=20,bottom=h-22;
-  const lineValues=lines.flatMap(l=>l.values),bounds=axisBounds(lineValues,includeZero),barBounds=axisBounds(bars?.values??[]);
+  const lineValues=useMemo(()=>lines.flatMap(l=>l.values),[lines]);
+  const bounds=useMemo(()=>axisBounds(lineValues,includeZero),[lineValues,includeZero]),barBounds=axisBounds(bars?.values??[]);
+  const long=lines[0]?.key==='rolling'&&dates.length>800;
+  const marks=long?(w<500?2:6):1;
   const hasValues=[...lineValues,...(bars?.values??[])].some(v=>v!=null&&Number.isFinite(v));
   const x=(i:number)=>left+i/Math.max(1,dates.length-1)*(right-left);
   const y=(v:number)=>bottom-(v-bounds.min)/(bounds.max-bounds.min||1)*(bottom-top);
@@ -28,7 +31,7 @@ export default function TimeSeriesPlot({dates,lines,bars,leftLabel,rightLabel,la
         <text x={left-7} y={top+t*(bottom-top)+4} textAnchor="end" fill="var(--text-muted)" fontSize="12">{tick(bounds.max-t*(bounds.max-bounds.min))}</text>
         {bars&&<text x={right+7} y={top+t*(bottom-top)+4} textAnchor="start" fill="var(--text-muted)" fontSize="12">{tick(barBounds.max-t*(barBounds.max-barBounds.min))}</text>}
       </g>)}
-      {references.filter(r=>r.value>bounds.min&&r.value<bounds.max).map(r=><g key={r.value}><line x1={left} x2={right} y1={y(r.value)} y2={y(r.value)} stroke="#81915e" strokeDasharray="5 6"/><text x={right-3} y={y(r.value)-5} textAnchor="end" fill="var(--plot-reference)" fontSize="11">{r.label}</text></g>)}
+      {references.filter(r=>r.value>bounds.min&&r.value<bounds.max).map(r=><g key={r.value}><line x1={left} x2={right} y1={y(r.value)} y2={y(r.value)} stroke="#81915e" strokeDasharray="5 6"/><text x={long?left+3:right-3} y={y(r.value)-5} textAnchor={long?"start":"end"} fill="var(--plot-reference)" fontSize="11">{r.label}</text></g>)}
       {bars&&<><line x1={left} x2={right} y1={by(0)} y2={by(0)} stroke="#728794" strokeOpacity=".65"/>{barBounds.min<0&&barBounds.max>0&&Math.abs(barBounds.max+barBounds.min)/(barBounds.max-barBounds.min)>.08&&<text x={right+7} y={by(0)+4} fill="var(--text-secondary)" fontSize="12">0</text>}{bars.values.map((v,i)=>v==null||!Number.isFinite(v)||v===0?null:<rect key={dates[i]} x={x(i)-barWidth/2} y={Math.min(by(v),by(0))} width={barWidth} height={Math.abs(by(v)-by(0))} fill={v>0?'var(--plot-positive)':'var(--outflow)'} opacity=".65"/>)}</>}
       {lines.map(line=><path key={line.key} data-series={line.key} d={seriesPath(line.values,x,y)} stroke={line.color} strokeWidth="2" strokeDasharray={line.dashed?'5 4':undefined} fill="none" vectorEffect="non-scaling-stroke"/>)}
     </>,[w,h,dates,lines,bars,includeZero,references]);
@@ -44,7 +47,7 @@ export default function TimeSeriesPlot({dates,lines,bars,leftLabel,rightLabel,la
       onKeyDown={e=>{if(!tooltipUnit)return;if(e.key==='Escape'){onClear?.();setPointerPosition(null);}if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();onSelect(Math.max(0,Math.min(dates.length-1,(inside?active:dates.length-1)+(e.key==='ArrowLeft'?-1:1))));}}}>
       {drawing}
       {inside&&<><line x1={x(active)} x2={x(active)} y1={top} y2={bottom} stroke="var(--text-muted)" strokeDasharray="3 4"/>{lines.map(line=>{const v=line.values[active];return v==null?null:<circle key={line.key} cx={x(active)} cy={y(v)} r="4" fill={line.color} stroke="var(--view-canvas)" strokeWidth="1.5"/>;})}</>}
-    </svg>{tooltipUnit&&inside&&tooltipPosition&&(locked||pointerInside)&&<div className="plot-hover-card" role="tooltip" data-selection-tooltip={selectionTooltip||undefined} style={{left:`${Math.max(8,Math.min(w-tooltipWidth-8,tooltipPosition.x+14))/w*100}%`,top:Math.max(8,Math.min(h-tooltipHeight-8,tooltipPosition.y+14)),width:`${tooltipWidth/w*100}%`}}><strong>{dates[active]}{locked&&<small>已锁定</small>}</strong>{tooltipRows.map(row=><div key={row.label}><span><i style={{background:row.color}}/>{row.label}</span><b>{row.value==null||!Number.isFinite(row.value)?'—':row.value.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}<small> {row.unit}</small></b></div>)}</div>}</div>:<p className="chart-empty">当前区间暂无足够的已核验数据。</p>}
-    {!!dates.length&&<div className="chart-axis"><span>{dates[0]}</span><span>{dates.at(-1)}</span></div>}
+    </svg>{tooltipUnit&&inside&&tooltipPosition&&(locked||pointerInside)&&<div className="plot-hover-card" role="tooltip" data-selection-tooltip={selectionTooltip||undefined} style={{left:`${Math.max(8,Math.min(w-tooltipWidth-8,tooltipPosition.x+14))/w*100}%`,top:Math.max(8,Math.min(h-tooltipHeight-8,tooltipPosition.y+14)),width:`${tooltipWidth/w*100}%`}}><strong>{dates[active]}{locked&&<small>已锁定</small>}</strong>{tooltipRows.map(row=><div key={row.label}><span><i style={{background:row.color}}/>{row.label}</span><b>{row.value==null||!Number.isFinite(row.value)?'—':row.value.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:long&&Math.abs(row.value)<0.1?6:2})}<small> {row.unit}</small></b></div>)}</div>}</div>:<p className="chart-empty">当前区间暂无足够的已核验数据。</p>}
+    {!!dates.length&&<div className="chart-axis"><span>{dates[0]}</span>{Array.from({length:marks-1},(_,i)=><span key={i}>{dates[Math.round((dates.length-1)*(i+1)/marks)].slice(0,4)}</span>)}<span>{dates.at(-1)}</span></div>}
   </div>;
 }

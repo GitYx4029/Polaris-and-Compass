@@ -48,6 +48,13 @@ try{
   assert.deepEqual(fullRequests,[],'A cold overview must not download complete ETF or financing history');
   record('cold first visit renders verified summaries without downloading either full archive');
   assert(requests<=8,`Unexpected snapshot fan-out: ${requests}`);
+  const etfExpected=await page.evaluate(()=>{
+    const d=JSON.parse(localStorage.getItem('polaris-market-v1')).asOf;
+    const net=JSON.parse(localStorage.getItem('polaris-basket-v1-summary')).groups.core.points.find(p=>p.date===d)?.net;
+    return {d,value:net==null?'—':(net>0?'+':'')+(net/1e8).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})};
+  });
+  await page.waitForFunction(({d,value})=>document.querySelector('#overview .basket-overview p')?.textContent.includes(d)&&document.querySelector('.basket-overview-number')?.textContent===value+'亿元',etfExpected);
+  record('ETF headline matches the exact market date and core group summary');
   const rawEvent=page.waitForEvent('download');await page.getByRole('button',{name:'下载当日ETF原始数据',exact:true}).click();
   const raw=await rawEvent;assert.match(raw.suggestedFilename(),/\.csv$/);assert(fullRequests.some(p=>p.endsWith('/etf-basket.json')));
   const financeEvent=page.waitForEvent('download');await page.getByRole('button',{name:'下载融资净买入历史 CSV',exact:true}).click();
@@ -109,6 +116,20 @@ try{
   assert.equal(await page.getByLabel('统一观察日期').inputValue(),chosen);await page.getByRole('button',{name:'最新',exact:true}).click();
   await page.locator('#tab-market').click();await checkLocalFocus('#market-trends','选择成交额对比交易日','多指标成交额趋势对比');
   await page.goto(`${url}#rolling-trend`,{waitUntil:'domcontentloaded'});await page.getByLabel('选择滚动累计交易日',{exact:true}).waitFor();
+  await page.waitForFunction(()=>document.querySelector('#rolling-trend .chart-range-coverage')?.textContent.includes('1992-01-27'));
+  const rollingArea=page.locator('#rolling-trend');
+  assert(Number(await rollingArea.locator('input[type=range]').getAttribute('max'))>=8168);
+  for(const years of [5,10,20]){
+    await rollingArea.getByRole('button',{name:'近'+years+'年',exact:true}).click();
+    assert((await rollingArea.locator('.chart-range-coverage').innerText()).includes('近'+years+'年'));
+  }
+  await rollingArea.getByRole('button',{name:'已归档全部',exact:true}).click();
+  const [historyFile]=await Promise.all([page.waitForEvent('download'),rollingArea.locator('.data-export').first().click()]);
+  const stream20=await historyFile.createReadStream(),chunks20=[];
+  for await(const piece of stream20)chunks20.push(piece);
+  const full20=Buffer.concat(chunks20).toString();
+  assert(full20.includes('1992-01-27')&&full20.includes('2004-08-03')&&!full20.includes('2004-08-02'));
+  record('long rolling range, period buttons and full CSV keep verified history and gaps');
   await checkLocalFocus('#rolling-trend','选择滚动累计交易日','近20交易日累计成交额走势');
   await page.locator('#tab-etf').click();await checkLocalFocus('#etf-basket','选择ETF篮子交易日','ETF每日净申赎与区间累计');
   const basketArea=page.locator('#etf-basket');

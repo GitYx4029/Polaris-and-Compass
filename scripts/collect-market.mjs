@@ -135,6 +135,10 @@ try{prior=JSON.parse(await fs.readFile(output,'utf8'));}catch{}
 const [sh,sz]=await Promise.all([tencent('sh000001'),tencent('sz399001')]);
 const dates=[...sh.amounts.keys()].filter(d=>sz.amounts.has(d)).sort();
 const latest=dates.at(-1);
+if([...sh.amounts.keys(),...sz.amounts.keys()].some(d=>d>=dates[0]&&(!sh.amounts.has(d)||!sz.amounts.has(d))))
+  throw Error('Incomplete exchange coverage in daily market series');
+if(prior.history?.length&&!prior.history.some(r=>dates.includes(r.date)))
+  throw Error('Cannot join disjoint market history');
 if(!latest||latest>beijing)throw new Error(`unexpected latest date ${latest}`);
 // A new publish or a holiday should not spend another full ETF scan on the
 // same, already verified closing session or make old data appear newly checked.
@@ -222,7 +226,7 @@ const payload={asOf:latestDate,generatedAt:now.toISOString(),
     ?`${stamp.slice(0,4)}-${stamp.slice(4,6)}-${stamp.slice(6,8)} ${stamp.slice(8,10)}:${stamp.slice(10,12)}`:null),
   source:`腾讯财经 / 上海证券交易所 / ${old.get(latestDate)?.etfSource??'ETF 待核实'}`,
   status:{star:starStatus,etf:etfStatus},
-  history:[...old.values()].filter(x=>x.date<=latestDate).sort((a,b)=>a.date.localeCompare(b.date)).slice(-300)};
+  history:[...old.values()].filter(x=>x.date<=latestDate).sort((a,b)=>a.date.localeCompare(b.date))};
 await fs.mkdir(path.dirname(output),{recursive:true});
 await fs.writeFile(output,JSON.stringify(payload,null,2)+'\n');
 console.log(JSON.stringify({asOf:latestDate,sh:sh.amounts.get(latestDate),sz:sz.amounts.get(latestDate),

@@ -8,6 +8,12 @@ export const chartPeriods = [
   {key:'all',label:'已归档全部',months:0},
 ] as const;
 
+export const longerPeriods=[
+  {key:'5y',label:'近5年',months:60},
+  {key:'10y',label:'近10年',months:120},
+  {key:'20y',label:'近20年',months:240},
+] as const;
+
 export function calendarMonthsBefore(end:string,months:number):string {
   const date=new Date(`${end}T00:00:00Z`),day=date.getUTCDate();
   date.setUTCDate(1);
@@ -19,7 +25,7 @@ export function calendarMonthsBefore(end:string,months:number):string {
 
 export type ChartWindow<T>={points:T[];start?:string;end?:string;label:string;partial:boolean};
 export function selectChartRange<T extends {date:string}>(rows:readonly T[],key:string,start?:string,end?:string):ChartWindow<T> {
-  const period=chartPeriods.find(p=>p.key===key),last=end??rows.at(-1)?.date;
+  const period=[...chartPeriods,...longerPeriods].find(p=>p.key===key),last=end??rows.at(-1)?.date;
   const label=key==='custom'?'自选区间':key==='10d'?'近10日':period?.label??'已归档全部';
   if(!last)return {points:[],start,end:last,label,partial:false};
   const first=start??(period?.months?calendarMonthsBefore(last,period.months):rows[0]?.date);

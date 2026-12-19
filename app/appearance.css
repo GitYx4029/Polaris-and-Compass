@@ -156,3 +156,45 @@
   .dashboard-shell .dashboard-layout .chart-range.index-periods > button { font-size: clamp(12px,3.35vw,14px); }
   .dashboard-shell .dashboard-layout .chart-scrubber { padding: 7px 10px 0; }
 }
+
+/* Keep the four market metrics aligned, with a full-width flow row below. */
+.dashboard-shell .overview-metrics .basket-overview{
+  grid-column:1/-1;display:grid;grid-template-columns:auto auto 1fr auto;
+  align-items:center;gap:10px 24px;border-top:1px solid var(--view-border);
+  padding:15px 22px 0;margin-top:16px;font-variant-numeric:tabular-nums
+}
+.basket-overview-heading,.basket-overview-actions{display:flex;gap:10px;align-items:center}
+.basket-overview-heading{font-size:15px;color:var(--view-ink)}
+.basket-overview-heading span,.basket-overview-number small,.dashboard-shell .basket-overview p{font-size:13px;font-weight:450;color:var(--view-muted);margin:0}
+.basket-overview-number{font-weight:650;font-size:26px;white-space:nowrap;letter-spacing:-.025em}
+.basket-overview-number small{margin-left:5px;letter-spacing:0}
+.basket-overview-number[data-sign=in]{color:var(--plot-positive)}
+.basket-overview-number[data-sign=out]{color:var(--outflow)}
+.basket-overview-actions a{color:var(--view-accent);font-size:14px;white-space:nowrap}
+@media(max-width:940px){
+ .dashboard-shell .overview-metrics .basket-overview{grid-template-columns:1fr auto;gap:3px 6px;margin:0;padding:12px 18px 0}
+ .basket-overview-number{text-align:right}
+ .basket-overview-actions{justify-content:flex-end}
+}
+@media(max-width:650px){
+ .dashboard-shell .overview-metrics .basket-overview{padding:10px}
+ .basket-overview-heading{display:grid;gap:1px;font-size:14px}
+ .basket-overview-heading span,.dashboard-shell .basket-overview p{font-size:12px}
+ .basket-overview-actions{gap:5px}
+ .basket-overview-actions a{font-size:13px}
+ .basket-overview-number{font-size:clamp(21px,6.5vw,27px)}
+ .dashboard-shell .dashboard-layout .rolling-chart-view .chart-range{gap:0}
+ .dashboard-shell .dashboard-layout .rolling-chart-view .chart-range>button{padding-inline:0;font-size:clamp(12px,3.4vw,13px)}
+}
+.dashboard-shell #rolling-trend .chart-axis{padding:0 12px 0 50px;font-variant-numeric:tabular-nums}
+@media(max-width:760px){
+ .dashboard-shell #rolling-trend .chart-range{width:100%;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:0}
+ .dashboard-shell #rolling-trend .chart-range>button{min-width:0;width:100%;padding-inline:0}
+ .dashboard-shell #rolling-trend .range-full-label{display:none}
+ .dashboard-shell #rolling-trend .range-short-label{display:inline}
+ .dashboard-shell #rolling-trend>.panel-header .flow-actions{flex:0 0 auto;width:auto;gap:6px}
+ .dashboard-shell #rolling-trend>.panel-header h3{white-space:nowrap}
+ .dashboard-shell #rolling-trend .chart-range-coverage{font-size:12px}
+ .dashboard-shell #rolling-trend .chart-axis{padding:0 1px 0 36px;font-size:12px}
+ .dashboard-shell .basket-overview-actions .section-info summary span{display:none}
+}
