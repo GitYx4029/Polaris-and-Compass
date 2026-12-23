@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
   "asOf": "2026-12-22",
-  "generatedAt": "2026-12-23T07:10:20.814Z",
+  "generatedAt": "2026-12-23T11:47:40.928Z",
   "source": "证券之星 ETF 数据宝",
   "sourceUrl": "https://fund.stockstar.com/etf/detail",
   "method": "数据源净申购赎回估算原值，非二级市场主力资金流向",
   "rankingUrl": "https://fund.stockstar.com/etf/data/GetBBChartDatas?count=60",
   "universeCount": 1706,
-  "rankingDigest": "42832b8aa62331f250bb48303a6c33758575950b80b129118cb89a00eed91788",
+  "rankingDigest": "2cdfd3088f41bb2e640dbba6367bc07c032d9784d4022b014a4094cbd2dae662",
   "checks": {
     "rankingMatched": 20,
     "turnoverDateMatched": 20,
     "fundTypeConfirmed": 20,
-    "sameDateCrossChecks": 20,
+    "sameDateCrossChecks": 0,
     "providerRecords": 1717,
     "deduplicated": 11
   },
@@ -25,9 +25,9 @@
       "netInflowYi": 123.12,
       "turnoverYi": 195.591919,
       "turnoverDate": "2026-12-22",
-      "providerQuoteDate": "2026-12-22",
+      "providerQuoteDate": "2026-12-23",
       "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sh510300&param=sh510300%2Cday%2C%2C%2C40%2Cqfq",
-      "sameDateCrossCheck": true
+      "sameDateCrossCheck": false
     },
     {
       "rank": 2,
@@ -37,9 +37,9 @@
       "netInflowYi": 30.48,
       "turnoverYi": 58.319098,
       "turnoverDate": "2026-12-22",
-      "providerQuoteDate": "2026-12-22",
+      "providerQuoteDate": "2026-12-23",
       "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sh510050&param=sh510050%2Cday%2C%2C%2C40%2Cqfq",
-      "sameDateCrossCheck": true
+      "sameDateCrossCheck": false
     },
     {
       "rank": 3,
@@ -49,9 +49,9 @@
       "netInflowYi": 26.27,
       "turnoverYi": 62.117575,
       "turnoverDate": "2026-12-22",
-      "providerQuoteDate": "2026-12-22",
+      "providerQuoteDate": "2026-12-23",
       "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sh588080&param=sh588080%2Cday%2C%2C%2C40%2Cqfq",
-      "sameDateCrossCheck": true
+      "sameDateCrossCheck": false
     },
     {
       "rank": 4,
@@ -61,9 +61,9 @@
       "netInflowYi": 20.87,
       "turnoverYi": 31.549405,
       "turnoverDate": "2026-12-22",
-      "providerQuoteDate": "2026-12-22",
+      "providerQuoteDate": "2026-12-23",
       "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sz159922&param=sz159922%2Cday%2C%2C%2C40%2Cqfq",
-      "sameDateCrossCheck": true
+      "sameDateCrossCheck": false
     },
     {
       "rank": 5,
@@ -73,9 +73,9 @@
       "netInflowYi": 12.03,
       "turnoverYi": 29.805152000000003,
       "turnoverDate": "2026-12-22",
-      "providerQuoteDate": "2026-12-22",
+      "providerQuoteDate": "2026-12-23",
       "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sz159112&param=sz159112%2Cday%2C%2C%2C40%2Cqfq",
-      "sameDateCrossCheck": true
+      "sameDateCrossCheck": false
     },
     {
       "rank": 6,
@@ -85,9 +85,9 @@
       "netInflowYi": 12,
       "turnoverYi": 23.626988,
       "turnoverDate": "2026-12-22",
-      "providerQuoteDate": "2026-12-22",
+      "providerQuoteDate": "2026-12-23",
       "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sz159952&param=sz159952%2Cday%2C%2C%2C40%2Cqfq",
-      "sameDateCrossCheck": true
+      "sameDateCrossCheck": false
     },
     {
       "rank": 7,
@@ -97,9 +97,9 @@
       "netInflowYi": 11.45,
       "turnoverYi": 15.575766,
       "turnoverDate": "2026-12-22",
-      "providerQuoteDate": "2026-12-22",
+      "providerQuoteDate": "2026-12-23",
       "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sh511580&param=sh511580%2Cday%2C%2C%2C40%2Cqfq",
-      "sameDateCrossCheck": true
+      "sameDateCrossCheck": false
     },
     {
       "rank": 8,
@@ -109,9 +109,9 @@
       "netInflowYi": 10.59,
       "turnoverYi": 94.695963,
       "turnoverDate": "2026-12-22",
-      "providerQuoteDate": "2026-12-22",
+      "providerQuoteDate": "2026-12-23",
       "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sh588000&param=sh588000%2Cday%2C%2C%2C40%2Cqfq",
-      "sameDateCrossCheck": true
+      "sameDateCrossCheck": false
     },
     {
       "rank": 9,
@@ -121,9 +121,9 @@
       "netInflowYi": 10.44,
       "turnoverYi": 95.91859699999999,
       "turnoverDate": "2026-12-22",
-      "providerQuoteDate": "2026-12-22",
+      "providerQuoteDate": "2026-12-23",
       "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sz159915&param=sz159915%2Cday%2C%2C%2C40%2Cqfq",
-      "sameDateCrossCheck": true
+      "sameDateCrossCheck": false
     },
     {
       "rank": 10,
@@ -133,9 +133,9 @@
       "netInflowYi": 5.96,
       "turnoverYi": 56.534321,
       "turnoverDate": "2026-12-22",
-      "providerQuoteDate": "2026-12-22",
+      "providerQuoteDate": "2026-12-23",
       "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sh511090&param=sh511090%2Cday%2C%2C%2C40%2Cqfq",
-      "sameDateCrossCheck": true
+      "sameDateCrossCheck": false
     },
     {
       "rank": 11,
@@ -145,9 +145,9 @@
       "netInflowYi": 5.41,
       "turnoverYi": 22.449105,
       "turnoverDate": "2026-12-22",
-      "providerQuoteDate": "2026-12-22",
+      "providerQuoteDate": "2026-12-23",
       "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sz159949&param=sz159949%2Cday%2C%2C%2C40%2Cqfq",
-      "sameDateCrossCheck": true
+      "sameDateCrossCheck": false
     },
     {
       "rank": 12,
@@ -157,9 +157,9 @@
       "netInflowYi": 4.96,
       "turnoverYi": 131.60698,
       "turnoverDate": "2026-12-22",
-      "providerQuoteDate": "2026-12-22",
+      "providerQuoteDate": "2026-12-23",
       "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sh588170&param=sh588170%2Cday%2C%2C%2C40%2Cqfq",
-      "sameDateCrossCheck": true
+      "sameDateCrossCheck": false
     },
     {
       "rank": 13,
@@ -169,9 +169,9 @@
       "netInflowYi": 4.29,
       "turnoverYi": 26.992307,
       "turnoverDate": "2026-12-22",
-      "providerQuoteDate": "2026-12-22",
+      "providerQuoteDate": "2026-12-23",
       "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sh511010&param=sh511010%2Cday%2C%2C%2C40%2Cqfq",
-      "sameDateCrossCheck": true
+      "sameDateCrossCheck": false
     },
     {
       "rank": 14,
@@ -181,9 +181,9 @@
       "netInflowYi": 4.14,
       "turnoverYi": 14.950225,
       "turnoverDate": "2026-12-22",
-      "providerQuoteDate": "2026-12-22",
+      "providerQuoteDate": "2026-12-23",
       "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sz159558&param=sz159558%2Cday%2C%2C%2C40%2Cqfq",
-      "sameDateCrossCheck": true
+      "sameDateCrossCheck": false
     },
     {
       "rank": 15,
@@ -193,9 +193,9 @@
       "netInflowYi": 3.45,
       "turnoverYi": 36.105315000000004,
       "turnoverDate": "2026-12-22",
-      "providerQuoteDate": "2026-12-22",
+      "providerQuoteDate": "2026-12-23",
       "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sh511130&param=sh511130%2Cday%2C%2C%2C40%2Cqfq",
-      "sameDateCrossCheck": true
+      "sameDateCrossCheck": false
     },
     {
       "rank": 16,
@@ -205,9 +205,9 @@
       "netInflowYi": 2.88,
       "turnoverYi": 33.790498,
       "turnoverDate": "2026-12-22",
-      "providerQuoteDate": "2026-12-22",
+      "providerQuoteDate": "2026-12-23",
       "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sz159649&param=sz159649%2Cday%2C%2C%2C40%2Cqfq",
-      "sameDateCrossCheck": true
+      "sameDateCrossCheck": false
     },
     {
       "rank": 17,
@@ -217,9 +217,9 @@
       "netInflowYi": 2.84,
       "turnoverYi": 12.511743,
       "turnoverDate": "2026-12-22",
-      "providerQuoteDate": "2026-12-22",
+      "providerQuoteDate": "2026-12-23",
       "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sz159816&param=sz159816%2Cday%2C%2C%2C40%2Cqfq",
-      "sameDateCrossCheck": true
+      "sameDateCrossCheck": false
     },
     {
       "rank": 18,
@@ -229,9 +229,9 @@
       "netInflowYi": 2.81,
       "turnoverYi": 12.706582000000001,
       "turnoverDate": "2026-12-22",
-      "providerQuoteDate": "2026-12-22",
+      "providerQuoteDate": "2026-12-23",
       "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sh511100&param=sh511100%2Cday%2C%2C%2C40%2Cqfq",
-      "sameDateCrossCheck": true
+      "sameDateCrossCheck": false
     },
     {
       "rank": 19,
@@ -241,9 +241,9 @@
       "netInflowYi": 2.79,
       "turnoverYi": 28.605878999999998,
       "turnoverDate": "2026-12-22",
-      "providerQuoteDate": "2026-12-22",
+      "providerQuoteDate": "2026-12-23",
       "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sz159516&param=sz159516%2Cday%2C%2C%2C40%2Cqfq",
-      "sameDateCrossCheck": true
+      "sameDateCrossCheck": false
     },
     {
       "rank": 20,
@@ -253,13 +253,13 @@
       "netInflowYi": 2.51,
       "turnoverYi": 4.2728589999999995,
       "turnoverDate": "2026-12-22",
-      "providerQuoteDate": "2026-12-22",
+      "providerQuoteDate": "2026-12-23",
       "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sz159113&param=sz159113%2Cday%2C%2C%2C40%2Cqfq",
-      "sameDateCrossCheck": true
+      "sameDateCrossCheck": false
     }
   ],
   "collection": {
     "requests": 23,
-    "seconds": 4.03
+    "seconds": 7.03
   }
 }
