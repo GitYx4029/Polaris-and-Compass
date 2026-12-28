@@ -1,0 +1,60 @@
+.dashboard-shell .reader-open,.reader-prompt button,.reader-dialog button{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:none;
+  min-height:36px;padding:0 11px;border-radius:10px;background:var(--inset,#f4f7f6);
+  border:1px solid var(--divider,#dce5e1);color:var(--ink,#18332a);
+  font:inherit;font-weight:550;font-size:13px;line-height:1.25;cursor:pointer
+}
+.dashboard-shell .reader-open{padding:0 9px;color:var(--accent-ink)}
+#reader-footer{grid-column:1/-1}
+.reader-prompt{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:6px;padding:12px 0 20px;font-size:13px;color:var(--text-secondary)}
+.reader-prompt button{background:none;padding-inline:9px}
+.reader-prompt button:last-of-type:nth-child(4){border-color:transparent;color:var(--accent-ink)}
+html:has(.reader-dialog[open]){overflow:hidden}
+dialog.reader-dialog{position:fixed;inset:0;margin:auto;padding:0;border:0;border-radius:18px;overflow:hidden;
+  width:min(440px,calc(100% - 24px));max-width:none;max-height:86dvh;
+  background:var(--surface,#fff);color:var(--ink);text-align:left;font-size:14px;font-weight:400;line-height:1.55;white-space:normal;
+  box-shadow:0 18px 70px #061d2340}
+.reader-dialog::backdrop{background:rgba(7,23,29,.44)}
+.reader-inner{display:flex;flex-direction:column;max-height:86vh;max-height:86dvh}
+.reader-head,.reader-head>div,.reader-offer>div:first-child,.reader-ack{display:flex;align-items:center;gap:6px}
+.reader-head,.reader-offer>div:first-child{justify-content:space-between}
+.reader-head{padding:12px 16px;border-bottom:1px solid var(--divider)}
+.reader-head>button{padding:0;width:36px;background:none;border-color:transparent}
+.reader-head>div{gap:3px;border-radius:12px;padding:3px;background:var(--inset)}
+.reader-head>div button{background:none;border-color:transparent}
+.reader-body{overflow:auto;overscroll-behavior:contain;padding:14px 18px 18px}
+.reader-body h3{margin:12px 0 9px;font-size:16px;line-height:1.45;font-weight:650;color:inherit}
+.reader-body>h3:first-child{margin-top:0}
+.reader-body p,.reader-body summary,.reader-body label{margin:3px 0 8px;color:var(--text-secondary);font-size:13px;line-height:1.55}
+.reader-body summary{cursor:pointer;padding:5px 0}
+.reader-choices{display:flex;flex-wrap:wrap;gap:7px}
+.reader-body input:not([type=checkbox]),.reader-body textarea{display:block;box-sizing:border-box;width:100%;padding:10px;border-radius:10px;background:var(--inset);border:1px solid var(--divider);color:inherit;margin:12px 0 6px;font:inherit;font-size:16px}
+.reader-body textarea{height:78px;resize:vertical}
+.reader-body :is(input,textarea)::placeholder{font-size:13px;color:var(--text-muted)}
+.reader-dialog button[aria-pressed=true],.reader-dialog .reader-submit{background:#146357;border-color:#146357;color:white}
+[data-theme=dark] .reader-dialog button[aria-pressed=true],[data-theme=dark] .reader-dialog .reader-submit{background:#88e2cb;border-color:#88e2cb;color:#0b362e}
+.reader-dialog .reader-submit{width:100%;min-height:42px;font-size:15px}
+.reader-dialog button:disabled{opacity:.55;cursor:default}
+.reader-dialog button:focus-visible,.reader-open:focus-visible,.reader-prompt button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}
+.reader-offer,.reader-privacy{border-top:1px solid var(--divider);margin:14px 0 0;padding-top:13px}
+.reader-offer strong{font-size:15px}
+.reader-offer b,.reader-ack{color:var(--accent-ink)}
+.reader-offer [role=group]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.reader-offer button{padding-inline:2px}
+.reader-ack{font-size:13px;margin-top:6px;min-height:30px}
+.reader-ack button{margin-left:auto;background:none;color:inherit}
+.reader-thanks{display:grid;justify-items:center;gap:14px;padding:25px 0}
+.reader-privacy{padding-top:8px}
+.reader-privacy summary{margin:0;font-size:12px}
+.reader-inner [role=alert]{padding:10px 16px;margin:0;background:#ffefdc;color:#843518;font-size:13px}
+@media(max-width:820px){
+  .dashboard-shell .reader-open{width:36px;padding:0}
+  .reader-open span{display:none}
+}
+@media(max-width:380px){
+  .dashboard-shell .topbar-title{gap:4px}
+  .dashboard-shell .topbar-title :is(.reader-open,.quote-bulb,.theme-switch){width:32px;min-width:32px;padding:0}
+  .reader-body{padding-inline:13px}
+  .reader-head{padding-inline:12px}
+  .reader-offer button{font-size:12px}
+}

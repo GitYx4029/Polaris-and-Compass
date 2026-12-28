@@ -26,8 +26,17 @@ const pageErrors=[];
 try{
   const context=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true});
   let offlineData=false,requests=0;const fullRequests=[];
+  const readerPosts=[];
+  let rejectFirstNote=true;
   const dataRoute=async route=>{
     const requestUrl=new URL(route.request().url());
+    if(requestUrl.pathname==='/api/reader'){
+      const payload=route.request().postDataJSON();
+      readerPosts.push(payload);
+      const fail=rejectFirstNote&&payload.kind==='note';
+      if(fail)rejectFirstNote=false;
+      return route.fulfill({status:fail?503:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify({ok:!fail})});
+    }
     if(requestUrl.pathname.includes('/data/')&&requestUrl.hostname===new URL(url).hostname){
       requests++;if(/\/(etf-basket|margin)\.json$/.test(requestUrl.pathname))fullRequests.push(requestUrl.pathname);if(offlineData)return route.abort();return route.continue();
     }
@@ -331,6 +340,34 @@ try{
   const csvEvent=page.waitForEvent('download');await page.getByRole('button',{name:'投资观点库下载',exact:true}).click();
   const csv=await csvEvent,csvStream=await csv.createReadStream(),csvChunks=[];for await(const chunk of csvStream)csvChunks.push(chunk);
   assert.match(Buffer.concat(csvChunks).toString(),/段永平/);record('quote library CSV export remains available');
+  const feedback=page.locator('.reader-dialog');
+  assert.equal(await feedback.isVisible(),false);
+  await page.locator('.reader-prompt').getByRole('button',{name:'没解决'}).click();
+  await feedback.getByText('想查什么，最后没找到？').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('#tab-today').click();
+  await page.locator('.reader-open').click();
+  await feedback.getByRole('button',{name:'数据有误'}).click();
+  await feedback.getByRole('button',{name:'成交额',exact:true}).click();
+  const sendFeedback=feedback.getByRole('button',{name:'提交反馈'});
+  await sendFeedback.click();await feedback.getByRole('alert').waitFor();
+  await sendFeedback.click();await feedback.getByText('收到啦，谢谢你！').waitFor();
+  const notes=readerPosts.filter(x=>x.kind==='note');
+  assert.equal(notes.length,2);assert.equal(notes[0].id,notes[1].id);
+  assert.equal(notes[0].area,'today');assert.equal(notes[0].topic,'成交额');
+  assert(!('device' in notes[0]));
+  await feedback.getByRole('button',{name:'新功能投票'}).click();
+  const price=feedback.getByRole('group',{name:'收盘推送价格意向'});
+  await price.getByRole('button',{name:'价格偏高'}).click();
+  await feedback.getByText('已记录，可改选').waitFor();
+  await price.getByRole('button',{name:'愿意付费'}).click();
+  await feedback.getByRole('button',{name:'可试用时通知我'}).click();
+  await feedback.getByLabel('试用联系方式').fill('demo@example.invalid');
+  await feedback.getByRole('button',{name:'登记试用通知'}).click();
+  await feedback.getByText('已登记试用通知').waitFor();
+  assert(await feedback.locator('.reader-body').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await feedback.getByRole('button',{name:'关闭反馈'}).click();
+  record('voluntary feedback retries with same ID, price corrections and optional trial contacts use mocked submissions');
   offlineData=true;await page.goto(url,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>/\d/.test(document.querySelector('.metric.primary .big')?.textContent??''));
   await page.locator('#tab-finance').click();await page.waitForFunction(()=>/本机.*缓存/.test(document.getElementById('finance')?.textContent??''));
@@ -339,6 +376,19 @@ try{
   if(process.env.SMOKE_URL){
     await context.unroute('**/*');
     await page.goto(url,{waitUntil:'domcontentloaded'});
+    const site='https://a-share-pulse-lxy-0924.reagan-park-6434.chatgpt.site';
+    const readerOK=await page.evaluate(async base=>{
+      const res=await fetch(base+'/api/reader',{method:'POST',credentials:'omit',body:JSON.stringify({kind:'check'}),signal:AbortSignal.timeout(15000)});
+      return res.ok&&(await res.json()).ok;
+    },site);
+    assert(readerOK);
+    assert.equal((await fetch(site+'/api/reader-report')).status,403);
+    const oldLink=await context.newPage();
+    await oldLink.goto(site+'/?date=2026-12-25#etf',{waitUntil:'domcontentloaded'});
+    assert.equal(oldLink.url(),'https://gityx4029.github.io/Polaris-and-Compass/?date=2026-12-25#etf');
+    await oldLink.locator('.reader-open').waitFor();
+    await oldLink.close();
+    record('live reader database probe, private report gate and legacy URL redirect verified');
     const live=await page.evaluate(async()=>Promise.all(['market-snapshot','margin','etf-basket','etf-flows','etf-basket-summary','margin-summary'].map(async name=>{
       const response=await fetch(`https://a-share-pulse-lxy-0924.reagan-park-6434.chatgpt.site/api/data/${name}.json`,{cache:'no-store',signal:AbortSignal.timeout(15000)});
       if(!response.ok)throw Error(`${name}: HTTP ${response.status}`);
