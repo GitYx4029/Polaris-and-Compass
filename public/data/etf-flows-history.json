@@ -15370,6 +15370,271 @@
         "requests": 23,
         "seconds": 5.66
       }
+    },
+    {
+      "schemaVersion": 1,
+      "asOf": "2026-12-29",
+      "generatedAt": "2026-12-30T07:50:59.162Z",
+      "source": "证券之星 ETF 数据宝",
+      "sourceUrl": "https://fund.stockstar.com/etf/detail",
+      "method": "数据源净申购赎回估算原值，非二级市场主力资金流向",
+      "rankingUrl": "https://fund.stockstar.com/etf/data/GetBBChartDatas?count=60",
+      "universeCount": 1715,
+      "rankingDigest": "307e0ff69c65d4c3d6937e62897d5d877e0ef478dc1c4e22d7cdcede12e1dd83",
+      "checks": {
+        "rankingMatched": 20,
+        "turnoverDateMatched": 20,
+        "fundTypeConfirmed": 20,
+        "sameDateCrossChecks": 0,
+        "providerRecords": 1726,
+        "deduplicated": 11
+      },
+      "rows": [
+        {
+          "rank": 1,
+          "code": "159112",
+          "name": "科创债ETF银华",
+          "fullName": "银华中证AAA科技创新公司债交易型开放式指数证券投资基金",
+          "netInflowYi": 69.15,
+          "turnoverYi": 34.679237,
+          "turnoverDate": "2026-12-29",
+          "providerQuoteDate": "2026-12-30",
+          "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sz159112&param=sz159112%2Cday%2C%2C%2C40%2Cqfq",
+          "sameDateCrossCheck": false
+        },
+        {
+          "rank": 2,
+          "code": "159650",
+          "name": "国开债ETF博时",
+          "fullName": "博时中债0-3年国开行债券交易型开放式指数证券投资基金",
+          "netInflowYi": 38.48,
+          "turnoverYi": 24.828917999999998,
+          "turnoverDate": "2026-12-29",
+          "providerQuoteDate": "2026-12-30",
+          "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sz159650&param=sz159650%2Cday%2C%2C%2C40%2Cqfq",
+          "sameDateCrossCheck": false
+        },
+        {
+          "rank": 3,
+          "code": "159600",
+          "name": "科创债ETF嘉实",
+          "fullName": "嘉实中证AAA科技创新公司债交易型开放式指数证券投资基金",
+          "netInflowYi": 24.93,
+          "turnoverYi": 43.40896,
+          "turnoverDate": "2026-12-29",
+          "providerQuoteDate": "2026-12-30",
+          "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sz159600&param=sz159600%2Cday%2C%2C%2C40%2Cqfq",
+          "sameDateCrossCheck": false
+        },
+        {
+          "rank": 4,
+          "code": "511580",
+          "name": "国债ETF招商",
+          "fullName": "招商中证国债及政策性金融债0-3年交易型开放式指数证券投资基金",
+          "netInflowYi": 22.49,
+          "turnoverYi": 23.764782,
+          "turnoverDate": "2026-12-29",
+          "providerQuoteDate": "2026-12-30",
+          "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sh511580&param=sh511580%2Cday%2C%2C%2C40%2Cqfq",
+          "sameDateCrossCheck": false
+        },
+        {
+          "rank": 5,
+          "code": "159915",
+          "name": "创业板ETF易方达",
+          "fullName": "易方达创业板交易型开放式指数证券投资基金",
+          "netInflowYi": 13.66,
+          "turnoverYi": 69.212295,
+          "turnoverDate": "2026-12-29",
+          "providerQuoteDate": "2026-12-30",
+          "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sz159915&param=sz159915%2Cday%2C%2C%2C40%2Cqfq",
+          "sameDateCrossCheck": false
+        },
+        {
+          "rank": 6,
+          "code": "551900",
+          "name": "科创债ETF招商",
+          "fullName": "招商中证AAA科技创新公司债交易型开放式指数证券投资基金",
+          "netInflowYi": 11.87,
+          "turnoverYi": 10.043292999999998,
+          "turnoverDate": "2026-12-29",
+          "providerQuoteDate": "2026-12-30",
+          "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sh551900&param=sh551900%2Cday%2C%2C%2C40%2Cqfq",
+          "sameDateCrossCheck": false
+        },
+        {
+          "rank": 7,
+          "code": "159649",
+          "name": "国开债ETF华安",
+          "fullName": "华安中债1-5年国开行债券交易型开放式指数证券投资基金",
+          "netInflowYi": 10.63,
+          "turnoverYi": 50.116883,
+          "turnoverDate": "2026-12-29",
+          "providerQuoteDate": "2026-12-30",
+          "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sz159649&param=sz159649%2Cday%2C%2C%2C40%2Cqfq",
+          "sameDateCrossCheck": false
+        },
+        {
+          "rank": 8,
+          "code": "159200",
+          "name": "科创债ETF富国",
+          "fullName": "富国中证AAA科技创新公司债交易型开放式指数证券投资基金",
+          "netInflowYi": 9.71,
+          "turnoverYi": 22.737999,
+          "turnoverDate": "2026-12-29",
+          "providerQuoteDate": "2026-12-30",
+          "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sz159200&param=sz159200%2Cday%2C%2C%2C40%2Cqfq",
+          "sameDateCrossCheck": false
+        },
+        {
+          "rank": 9,
+          "code": "159845",
+          "name": "中证1000ETF华夏",
+          "fullName": "华夏中证1000交易型开放式指数证券投资基金",
+          "netInflowYi": 8.1,
+          "turnoverYi": 23.508266,
+          "turnoverDate": "2026-12-29",
+          "providerQuoteDate": "2026-12-30",
+          "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sz159845&param=sz159845%2Cday%2C%2C%2C40%2Cqfq",
+          "sameDateCrossCheck": false
+        },
+        {
+          "rank": 10,
+          "code": "159700",
+          "name": "科创债ETF南方",
+          "fullName": "南方中证AAA科技创新公司债交易型开放式指数证券投资基金",
+          "netInflowYi": 7.76,
+          "turnoverYi": 18.274062,
+          "turnoverDate": "2026-12-29",
+          "providerQuoteDate": "2026-12-30",
+          "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sz159700&param=sz159700%2Cday%2C%2C%2C40%2Cqfq",
+          "sameDateCrossCheck": false
+        },
+        {
+          "rank": 11,
+          "code": "511120",
+          "name": "科创债ETF广发",
+          "fullName": "广发上证AAA科技创新公司债交易型开放式指数证券投资基金",
+          "netInflowYi": 7.75,
+          "turnoverYi": 49.978106,
+          "turnoverDate": "2026-12-29",
+          "providerQuoteDate": "2026-12-30",
+          "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sh511120&param=sh511120%2Cday%2C%2C%2C40%2Cqfq",
+          "sameDateCrossCheck": false
+        },
+        {
+          "rank": 12,
+          "code": "159530",
+          "name": "机器人ETF易方达",
+          "fullName": "易方达国证机器人产业交易型开放式指数证券投资基金",
+          "netInflowYi": 4.9,
+          "turnoverYi": 20.026175,
+          "turnoverDate": "2026-12-29",
+          "providerQuoteDate": "2026-12-30",
+          "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sz159530&param=sz159530%2Cday%2C%2C%2C40%2Cqfq",
+          "sameDateCrossCheck": false
+        },
+        {
+          "rank": 13,
+          "code": "560010",
+          "name": "中证1000ETF广发",
+          "fullName": "广发中证1000交易型开放式指数证券投资基金",
+          "netInflowYi": 4.4,
+          "turnoverYi": 17.109056,
+          "turnoverDate": "2026-12-29",
+          "providerQuoteDate": "2026-12-30",
+          "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sh560010&param=sh560010%2Cday%2C%2C%2C40%2Cqfq",
+          "sameDateCrossCheck": false
+        },
+        {
+          "rank": 14,
+          "code": "159816",
+          "name": "0-4年地方债ETF鹏华",
+          "fullName": "鹏华中证0-4年期地方政府债交易型开放式指数证券投资基金",
+          "netInflowYi": 4.27,
+          "turnoverYi": 63.681224,
+          "turnoverDate": "2026-12-29",
+          "providerQuoteDate": "2026-12-30",
+          "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sz159816&param=sz159816%2Cday%2C%2C%2C40%2Cqfq",
+          "sameDateCrossCheck": false
+        },
+        {
+          "rank": 15,
+          "code": "511100",
+          "name": "国债ETF华夏",
+          "fullName": "华夏上证基准做市国债交易型开放式指数证券投资基金",
+          "netInflowYi": 4.11,
+          "turnoverYi": 30.500127000000003,
+          "turnoverDate": "2026-12-29",
+          "providerQuoteDate": "2026-12-30",
+          "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sh511100&param=sh511100%2Cday%2C%2C%2C40%2Cqfq",
+          "sameDateCrossCheck": false
+        },
+        {
+          "rank": 16,
+          "code": "515390",
+          "name": "沪深300ETF华安",
+          "fullName": "华安沪深300交易型开放式指数证券投资基金",
+          "netInflowYi": 3.72,
+          "turnoverYi": 4.349438,
+          "turnoverDate": "2026-12-29",
+          "providerQuoteDate": "2026-12-30",
+          "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sh515390&param=sh515390%2Cday%2C%2C%2C40%2Cqfq",
+          "sameDateCrossCheck": false
+        },
+        {
+          "rank": 17,
+          "code": "551520",
+          "name": "科创债ETF汇添富",
+          "fullName": "汇添富中证AAA科技创新公司债交易型开放式指数证券投资基金",
+          "netInflowYi": 3.54,
+          "turnoverYi": 100.802024,
+          "turnoverDate": "2026-12-29",
+          "providerQuoteDate": "2026-12-30",
+          "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sh551520&param=sh551520%2Cday%2C%2C%2C40%2Cqfq",
+          "sameDateCrossCheck": false
+        },
+        {
+          "rank": 18,
+          "code": "512800",
+          "name": "银行ETF华宝",
+          "fullName": "华宝中证银行交易型开放式指数证券投资基金",
+          "netInflowYi": 3.47,
+          "turnoverYi": 14.436872,
+          "turnoverDate": "2026-12-29",
+          "providerQuoteDate": "2026-12-30",
+          "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sh512800&param=sh512800%2Cday%2C%2C%2C40%2Cqfq",
+          "sameDateCrossCheck": false
+        },
+        {
+          "rank": 19,
+          "code": "512100",
+          "name": "中证1000ETF南方",
+          "fullName": "南方中证1000交易型开放式指数证券投资基金",
+          "netInflowYi": 3.18,
+          "turnoverYi": 24.369997,
+          "turnoverDate": "2026-12-29",
+          "providerQuoteDate": "2026-12-30",
+          "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sh512100&param=sh512100%2Cday%2C%2C%2C40%2Cqfq",
+          "sameDateCrossCheck": false
+        },
+        {
+          "rank": 20,
+          "code": "588170",
+          "name": "科创半导体ETF华夏",
+          "fullName": "华夏上证科创板半导体材料设备主题交易型开放式指数证券投资基金",
+          "netInflowYi": 3.11,
+          "turnoverYi": 74.270418,
+          "turnoverDate": "2026-12-29",
+          "providerQuoteDate": "2026-12-30",
+          "turnoverSourceUrl": "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?_var=etf_sh588170&param=sh588170%2Cday%2C%2C%2C40%2Cqfq",
+          "sameDateCrossCheck": false
+        }
+      ],
+      "collection": {
+        "requests": 23,
+        "seconds": 4.22
+      }
     }
   ]
 }
